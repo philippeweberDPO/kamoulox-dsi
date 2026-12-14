@@ -66,28 +66,25 @@ def reply(phrase,move,history):
         if out:return out[:700],'IA'
     except Exception:pass
     return fallback,'local (IA indisponible)'
+EXAMPLES.extend(["Je demande au support GLPI de remplacer le câble HDMI de mon sandwich.","Je configure le VLAN de la cantine pour isoler les desserts.","Je déploie un certificat SSL sur la porte des toilettes.","Je mets le chariot de production sous BitLocker pour protéger les roulettes.","Je demande aux RH de recruter une multiprise avec cinq ans d'expérience.","Je synchronise la badgeuse Kelio avec le réveil de la salle serveur.","Je crée une boîte mail pour le fantôme du bureau des méthodes.","Je facture une licence Sage X3 à chaque grain de café.","Je transforme la baie informatique en casier à baguettes de pain.","Je lance un inventaire GLPI des stylos qui ont disparu en réunion.","Je branche le vidéoprojecteur sur la machine à soupe du réfectoire.","Je crée un compte Active Directory pour le sapin de Noël.","Je demande au service achats un devis pour trois kilomètres de Wi-Fi.","Je mets les fichiers Excel de la comptabilité en quarantaine dans un aquarium.","Je programme la sauvegarde Veeam du bruit de la photocopieuse.","Je fais signer la charte informatique au distributeur de boissons.","Je demande au DPO d'anonymiser les frites de la cantine.","Je connecte le portail de l'usine au VPN avec une télécommande de télévision.","Je remplace le toner de l'imprimante par de la poudre de cacao numérique.","Je configure le serveur DHCP pour distribuer des adresses aux chaussures de sécurité.","Je déclare un incident réseau parce que le café ne passe plus dans le filtre.","Je restaure le budget informatique de 1998 sur une calculatrice solaire.","Je demande à la maintenance de graisser les paquets TCP.","Je migre les réunions du CSE vers un serveur en papier mâché.","Je mets le téléphone 3CX du standard en mode klaxon de camion.","Je demande à la logistique de livrer un nuage OVH sur une palette.","Je branche un lecteur de codes-barres sur la liste des menus de la cantine.","Je fais pointer le chariot élévateur sur Kelio avant sa pause déjeuner.","Je réserve une salle Teams pour les câbles qui refusent de communiquer.","Je chiffre les mots de passe avec la recette du gâteau de la comptabilité.","Je demande au responsable qualité de certifier la vitesse du curseur de la souris.","Je mets la photocopieuse en télétravail depuis la salle de pause.","Je transfère le ticket de l'imprimante au service des espaces verts.","Je configure un pare-feu Fortinet pour empêcher les courants d'air.","Je branche le réseau de production sur un moulin à poivre.","Je virtualise le bureau des achats dans un classeur à anneaux.","Je transforme un bon de commande en clé de récupération BitLocker.","Je fais une sauvegarde immuable du dernier croissant avant la réunion.","Je demande au service sécurité de délivrer un badge visiteur à un paquet DNS.","Je mets le scanner du magasin en mode lecture des pensées.","Je programme le redémarrage du serveur pendant la pause du grille-pain.","Je lance une réunion de crise pour retrouver le bouton Entrée du clavier.","Je demande à Sage X3 de gérer le stock des excuses du support.","Je déploie une politique de sécurité pour les chaussettes sans paire.","Je fais un test de restauration du planning des vacances sur une disquette.","Je branche un câble fibre optique sur la boule à facettes du service RH.","Je demande au chef de production de valider la recette du firmware.","Je mets le tableau de bord de la DSI en mode essuie-glace automatique.","Je crée un ticket GLPI pour un écran qui refuse de regarder le lundi.","Je configure le proxy pour filtrer les rumeurs de la machine à café.","Je fais passer le contrôle technique à un ordinateur en télétravail.","Je demande au prestataire de mesurer le débit de la soupe en mégabits.","Je connecte le système d'alarme GSM à un réveil de cuisine.","Je fais un audit des licences du distributeur de chewing-gums.","Je transforme la baie de brassage en orchestre de câbles RJ45.","Je synchronise les horloges de l'usine avec le micro-ondes du réfectoire.","Je mets la souris du directeur en mode inventaire automatique.","Je demande au service juridique de négocier le préavis du câble USB.","Je fais une mise à jour du logiciel de la porte du placard à balais.","Je configure le Wi-Fi invité pour les pigeons du parking."])
+IDEA_KEYS={normalize(x) for x in EXAMPLES}
 MIN_ROUNDS=20
 MAX_ROUNDS=30
 def finish_game(r):
-    if not r['started'] or r['busy'] or time.time()<r['counter_until'] or r['finished']:return
+    # La victoire reste en attente du mot magique, même à la limite des manches.
+    if not r['started'] or r['busy'] or time.time()<r['counter_until'] or r['finished'] or r['claimant'] is not None:return
     if r['round']<=MAX_ROUNDS and r['winner'] is None:return
-    if r['winner'] is None:
-        count=len(r['players'])
-        best=max(r['positions'][:count])
-        tied=[i for i in range(count) if r['positions'][i]==best]
-        r['winner']=random.choice(tied)
-        winner=r['winner']
-        detail=" Égalité : le jury départage les premiers par tirage au sort." if len(tied)>1 else ""
-        text=f"Trentième manche terminée ! Le règlement ferme ses portes.{detail} {r['players'][winner]['name']} remporte le Kamoulox !"
-    else:
-        winner=r['winner']
-        text=f"Le jury confirme la victoire de {r['players'][winner]['name']} ! Kamoulox !"
-    r['finished']=True;r['counter_until']=0
+    candidate=r['winner']
+    if candidate is None:
+        best=max(r['positions'][:len(r['players'])])
+        candidate=random.choice([i for i in range(len(r['players'])) if r['positions'][i]==best])
+    r['winner']=None;r['claimant']=candidate;r['counter_until']=0
     r['seq']+=1
-    pos=r['positions'][winner]
-    r['history'].append({'id':r['seq'],'player':winner,'phrase':'FINALE','reply':text,'from':pos,'to':pos,'mode':'local','event':'final'})
+    pos=r['positions'][candidate]
+    text=f"{r['players'][candidate]['name']}, le jury t'accorde la finale ! Écris KAMOULOX dans la case prévue pour valider ta victoire."
+    r['history'].append({'id':r['seq'],'player':candidate,'phrase':'FINALE','reply':text,'from':pos,'to':pos,'mode':'local','event':'claim'})
     r['history']=r['history'][-60:]
-def state(r):return {k:r[k] for k in ('code','players','positions','turn','round','winner','history','started','busy','seq','skips','counter_until','counter_used','finished')}
+def state(r):return {k:r[k] for k in ('code','players','positions','turn','round','winner','history','started','busy','seq','skips','counter_until','counter_used','finished','claimant','idea_counts','phrase_counts')}
 def snapshot(r):
     finish_game(r);s=state(r);s['counter_until']=max(0,r['counter_until']-time.time());s['players']=[{'name':p['name']} for p in r['players']];return s
 class Handler(BaseHTTPRequestHandler):
@@ -104,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             d=json.loads(self.rfile.read(n)); action=self.path.split('/')[-1]
             with lock:
                 if action=='create':
-                    code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*5,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*5,'created':time.time(),'counter_until':0,'counter_used':[0]*5,'counter_before':None,'finished':False};rooms[code]=r
+                    code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*5,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*5,'created':time.time(),'counter_until':0,'counter_used':[0]*5,'counter_before':None,'finished':False,'claimant':None,'idea_counts':{},'phrase_counts':{}};rooms[code]=r
                 else:
                     r=rooms.get(d.get('code')); assert r is not None,'Salon introuvable ou serveur redémarré.'
                 if action in ('create','join'):
@@ -116,7 +113,21 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='start':
                     assert i==0 and 1<=len(r['players'])<=5 and not r['started'],'Le créateur peut lancer la partie avec un à cinq joueurs.';r['started']=True
                 elif action=='reset':
-                    assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5,counter_until=0,counter_used=[0]*5,counter_before=None,finished=False);r['seq']+=1
+                    assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5,counter_until=0,counter_used=[0]*5,counter_before=None,finished=False,claimant=None,idea_counts={},phrase_counts={});r['seq']+=1
+                elif action=='idea':
+                    assert r['started'] and not r['finished'] and r['claimant'] is None and r['winner'] is None and not r['busy'] and r['turn']==i and time.time()>=r['counter_until'],'Attends ton tour.'
+                    options=[x for x in EXAMPLES if r['idea_counts'].get(normalize(x),0)<2 and r['phrase_counts'].get(normalize(x),0)<2 and x!=d.get('previous')]
+                    assert options,'Toutes les idées ont été proposées deux fois. À toi d’inventer !'
+                    idea=random.choice(options);key=normalize(idea);r['idea_counts'][key]=r['idea_counts'].get(key,0)+1;r['seq']+=1
+                    self.sendj({'idea':idea,'state':snapshot(r)});return
+                elif action=='claim':
+                    finish_game(r)
+                    assert not r['finished'] and r['claimant']==i,'Seul le finaliste peut valider sa victoire.'
+                    assert str(d.get('phrase','')).strip().casefold()=='kamoulox','Écris exactement KAMOULOX pour terminer.'
+                    r['winner']=i;r['claimant']=None;r['finished']=True;r['seq']+=1
+                    pos=r['positions'][i]
+                    r['history'].append({'id':r['seq'],'player':i,'phrase':'KAMOULOX','reply':f"Kamoulox ! {r['players'][i]['name']} remporte la partie ! Le jury peut enfin aller boire son café.",'from':pos,'to':pos,'mode':'local','event':'final'})
+                    r['history']=r['history'][-60:]
                 elif action=='counter':
                     last=r['history'][-1] if r['history'] else None
                     assert r['started'] and len(r['players'])>1 and not r['busy'] and last and last['event']!='counter' and last['player']!=i and time.time()<r['counter_until'] and d.get('event_id')==last['id'],'Le contre est trop tardif ou indisponible.'
@@ -137,9 +148,14 @@ class Handler(BaseHTTPRequestHandler):
                     r['counter_before']=None
                 elif action=='play':
                     finish_game(r)
-                    assert r['started'] and not r['finished'] and r['winner'] is None and r['turn']==i and not r['busy'],'Ce n’est pas ton tour.'
+                    assert r['started'] and not r['finished'] and r['claimant'] is None and r['winner'] is None and r['turn']==i and not r['busy'],'Ce n’est pas ton tour.'
                     assert time.time()>=r['counter_until'],'Le droit de contre est encore ouvert.'
-                    phrase=str(d.get('phrase','')).strip()[:350];assert phrase,'Dis quelque chose !';r['busy']=True;move,verdict=choose_move(phrase,r['history'])
+                    phrase=str(d.get('phrase','')).strip()[:350];assert phrase,'Dis quelque chose !'
+                    key=normalize(phrase)
+                    if key in IDEA_KEYS:
+                        assert r['phrase_counts'].get(key,0)<2,'Cette idée a déjà été jouée deux fois. Invente une nouvelle phrase !'
+                        r['phrase_counts'][key]=r['phrase_counts'].get(key,0)+1
+                    r['busy']=True;move,verdict=choose_move(phrase,r['history'])
                 else:raise AssertionError('Action inconnue.')
                 if action!='play':self.sendj({'state':snapshot(r)});return
             text,mode=reply(phrase,move,r['history'])
