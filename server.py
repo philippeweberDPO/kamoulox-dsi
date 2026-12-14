@@ -8,12 +8,10 @@ EXAMPLES=["Je virtualise la machine à café dans un serveur en carton.","Je sau
 def normalize(phrase):
     return ' '.join(re.findall(r'\w+',phrase.lower()))
 def choose_move(phrase,history):
-    matches=sum(bool(re.search(k,phrase,re.I)) for k,v in THEMES)
-    absurd=bool(re.search(r'croissant|sandwich|grille.pain|raclette|fromage|pomme|chaussette|pigeon|tracteur|frigo|chat|banane|beurre|café|radiateur|toilette|carton|parapluie|chaise|pizza|patate|licorne|poulet|four|balai',phrase,re.I))
-    if matches and absurd:return random.choice([4,5,6]),''
-    if matches>=2:return random.choice([3,4,5]),''
-    if matches:return random.choice([2,3,4]),''
-    return random.choice([1,2,3]),''
+    # Le hasard fait partie du jeu, sans notation ni jugement du joueur.
+    moves=[-2,-1,0,1,2,3]
+    weights=[8,17,5,30,30,10]
+    return random.choices(moves,weights=weights,k=1)[0],''
 def reply(phrase,move,history):
     matches=[line for k,lines in THEMES if re.search(k,phrase,re.I) for line in lines]
     recent=[h['reply'] for h in history[-12:]]
@@ -71,7 +69,19 @@ class Handler(BaseHTTPRequestHandler):
                 old=r['positions'][i];p=r['positions'];j=(i+1)%len(r['players'])
                 if move=='swap':p[i],p[j]=p[j],p[i];rule=f'Échange ta case avec {r["players"][j]["name"]} !'
                 elif move=='skip':r['skips'][i]+=1;rule='Tu passeras ton prochain tour !'
-                else:p[i]=max(0,min(24,old+move));rule=f'Avance de {move} cases !' if move>0 else f'Recule de {-move} cases !' if move<0 else 'Reste sur ta case !'
+                else:
+                    p[i]=max(0,min(24,old+move))
+                    delta=p[i]-old
+                    if delta>0:
+                        transition=random.choice(['Bien joué !','Le jury valide !','Accordé !','Exceptionnel !','Coup de chance !'])
+                        rule=f"{transition} Avance de {delta} {'case' if delta==1 else 'cases'} !"
+                    elif delta<0:
+                        transition=random.choice(['Mais attention !','Ah non !','Catastrophe administrative !','Pénalité du règlement !','Le jury siffle une faute technique !'])
+                        rule=f"{transition} Recule de {-delta} {'case' if delta==-1 else 'cases'} !"
+                    elif move<0:
+                        rule="Tu voulais reculer, mais le départ est derrière toi ! Reste sur ta case."
+                    else:
+                        rule=random.choice(['Le serveur est en maintenance ! Reste sur ta case.','Le jury est parti chercher un café ! Reste sur ta case.','Le dé est en télétravail ! Reste sur ta case.'])
                 r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':phrase,'reply':text+' '+rule,'from':old,'to':p[i],'mode':mode});r['history']=r['history'][-60:]
                 if 24 in p:r['winner']=p.index(24)
                 nxt=j
