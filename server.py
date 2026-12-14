@@ -66,9 +66,30 @@ def reply(phrase,move,history):
         if out:return out[:700],'IA'
     except Exception:pass
     return fallback,'local (IA indisponible)'
-def state(r):return {k:r[k] for k in ('code','players','positions','turn','round','winner','history','started','busy','seq','skips','counter_until','counter_used')}
+MIN_ROUNDS=20
+MAX_ROUNDS=30
+def finish_game(r):
+    if not r['started'] or r['busy'] or time.time()<r['counter_until'] or r['finished']:return
+    if r['round']<=MAX_ROUNDS and r['winner'] is None:return
+    if r['winner'] is None:
+        count=len(r['players'])
+        best=max(r['positions'][:count])
+        tied=[i for i in range(count) if r['positions'][i]==best]
+        r['winner']=random.choice(tied)
+        winner=r['winner']
+        detail=" Égalité : le jury départage les premiers par tirage au sort." if len(tied)>1 else ""
+        text=f"Trentième manche terminée ! Le règlement ferme ses portes.{detail} {r['players'][winner]['name']} remporte le Kamoulox !"
+    else:
+        winner=r['winner']
+        text=f"Le jury confirme la victoire de {r['players'][winner]['name']} ! Kamoulox !"
+    r['finished']=True;r['counter_until']=0
+    r['seq']+=1
+    pos=r['positions'][winner]
+    r['history'].append({'id':r['seq'],'player':winner,'phrase':'FINALE','reply':text,'from':pos,'to':pos,'mode':'local','event':'final'})
+    r['history']=r['history'][-60:]
+def state(r):return {k:r[k] for k in ('code','players','positions','turn','round','winner','history','started','busy','seq','skips','counter_until','counter_used','finished')}
 def snapshot(r):
-    s=state(r);s['counter_until']=max(0,r['counter_until']-time.time());s['players']=[{'name':p['name']} for p in r['players']];return s
+    finish_game(r);s=state(r);s['counter_until']=max(0,r['counter_until']-time.time());s['players']=[{'name':p['name']} for p in r['players']];return s
 class Handler(BaseHTTPRequestHandler):
     def sendj(self,obj,status=200):
         b=json.dumps(obj,ensure_ascii=False).encode();self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b)
@@ -83,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
             d=json.loads(self.rfile.read(n)); action=self.path.split('/')[-1]
             with lock:
                 if action=='create':
-                    code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*5,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*5,'created':time.time(),'counter_until':0,'counter_used':[0]*5,'counter_before':None};rooms[code]=r
+                    code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*5,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*5,'created':time.time(),'counter_until':0,'counter_used':[0]*5,'counter_before':None,'finished':False};rooms[code]=r
                 else:
                     r=rooms.get(d.get('code')); assert r is not None,'Salon introuvable ou serveur redémarré.'
                 if action in ('create','join'):
@@ -95,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='start':
                     assert i==0 and 1<=len(r['players'])<=5 and not r['started'],'Le créateur peut lancer la partie avec un à cinq joueurs.';r['started']=True
                 elif action=='reset':
-                    assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5,counter_until=0,counter_used=[0]*5,counter_before=None);r['seq']+=1
+                    assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5,counter_until=0,counter_used=[0]*5,counter_before=None,finished=False);r['seq']+=1
                 elif action=='counter':
                     last=r['history'][-1] if r['history'] else None
                     assert r['started'] and len(r['players'])>1 and not r['busy'] and last and last['event']!='counter' and last['player']!=i and time.time()<r['counter_until'] and d.get('event_id')==last['id'],'Le contre est trop tardif ou indisponible.'
@@ -106,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
                     if random.random()<0.55:
                         r['positions']=before['positions'][:];r['skips']=before['skips'][:]
                         r['turn']=before['next_turn'];r['round']=before['next_round']
-                        r['positions'][i]=min(24,r['positions'][i]+1)
+                        r['positions'][i]=min(24 if r['round']>=MIN_ROUNDS else 23,r['positions'][i]+1)
                         text=random.choice(COUNTER_WINS)+f" Action de {r['players'][target]['name']} annulée. {r['players'][i]['name']}, tu arrives sur la case {r['positions'][i]} avec ton bonus d'une case !"
                     else:
                         r['positions'][i]=max(0,old-1)
@@ -115,14 +136,15 @@ class Handler(BaseHTTPRequestHandler):
                     r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':'CONTRE !','reply':text,'from':old,'to':r['positions'][i],'mode':'local','event':'counter'});r['history']=r['history'][-60:]
                     r['counter_before']=None
                 elif action=='play':
-                    assert r['started'] and r['winner'] is None and r['turn']==i and not r['busy'],'Ce n’est pas ton tour.'
+                    finish_game(r)
+                    assert r['started'] and not r['finished'] and r['winner'] is None and r['turn']==i and not r['busy'],'Ce n’est pas ton tour.'
                     assert time.time()>=r['counter_until'],'Le droit de contre est encore ouvert.'
                     phrase=str(d.get('phrase','')).strip()[:350];assert phrase,'Dis quelque chose !';r['busy']=True;move,verdict=choose_move(phrase,r['history'])
                 else:raise AssertionError('Action inconnue.')
                 if action!='play':self.sendj({'state':snapshot(r)});return
             text,mode=reply(phrase,move,r['history'])
             with lock:
-                old=r['positions'][i];p=r['positions'];j=(i+1)%len(r['players'])
+                old=r['positions'][i];p=r['positions'];j=(i+1)%len(r['players']);cap=24 if r['round']>=MIN_ROUNDS else 23
                 before={'positions':p[:],'skips':r['skips'][:]}
                 # Rotation normale si l'action est annulée, en respectant les sanctions antérieures.
                 normal=j;normal_round=r['round']+(1 if normal==0 else 0);normal_skips=before['skips'][:]
@@ -130,9 +152,11 @@ class Handler(BaseHTTPRequestHandler):
                     normal_skips[normal]-=1;normal=(normal+1)%len(r['players'])
                     if normal==0:normal_round+=1
                 before.update(next_turn=normal,next_round=normal_round,skips=normal_skips)
+                if r['round']>=25 and isinstance(move,int) and move<0 and random.random()<0.6:move=random.choice([1,2,3])
+                if r['round']>=MAX_ROUNDS and move=='again':move=2
                 event=move
                 if move in ('swap','skip') and len(r['players'])==1:
-                    move=random.choice(['again','zigzag',-2,3])
+                    move=random.choice(['zigzag',-2,3] if r['round']>=MAX_ROUNDS else ['again','zigzag',-2,3])
                     event=move
                 if move=='swap':
                     candidates=[k for k in range(len(r['players'])) if k!=i and p[k]!=old]
@@ -140,27 +164,28 @@ class Handler(BaseHTTPRequestHandler):
                         target=random.choice(candidates);p[i],p[target]=p[target],p[i]
                         rule=f"Contrôle surprise des licences ! Échange ta case avec {r['players'][target]['name']} : tu arrives sur la case {p[i]}."
                     else:
-                        p[i]=min(24,old+2);rule=f"Tous les pions sont en réunion ! Avance de {p[i]-old} cases."
+                        p[i]=min(cap,old+2);rule=f"Tous les pions sont en réunion ! Avance de {p[i]-old} cases."
                 elif move=='skip':
                     r['skips'][i]+=1;rule="Ton badge Kelio est parti en séminaire ! Tu passes ton prochain tour."
                 elif move=='absurd':
-                    p[i]=min(24,old+random.choice([3,4,5]))
+                    p[i]=min(cap,old+random.choice([3,4,5]))
                     delta=p[i]-old
                     rule=random.choice(['Le jury a perdu toute notion de logique ! Joker du grand n’importe quoi !','Magnifique, même le serveur ne comprend plus rien ! Joker de l’absurde !','Le règlement vient de rendre sa démission ! Joker du grand délire !','Le comité des périphériques est officiellement dépassé ! Joker de l’impossible !'])+f" Avance de {delta} {'case' if delta==1 else 'cases'} !"
                 elif move=='again':
-                    p[i]=min(24,old+1);rule="Joker de la cafetière ! "+("Avance d'une case et rejoue !" if p[i]>old else "Rejoue !")
+                    p[i]=min(cap,old+1);rule="Joker de la cafetière ! "+("Avance d'une case et rejoue !" if p[i]>old else "Rejoue !")
                 elif move=='zigzag':
                     forward=random.randint(2,5);back=random.randint(1,3)
                     mid=min(23,old+forward) if old<23 else old
                     p[i]=max(0,mid-back)
                     rule=f"Double sauvegarde contradictoire ! Va sur la case {mid}, puis recule de {mid-p[i]} {'case' if mid-p[i]==1 else 'cases'}. Tu arrives sur la case {p[i]}."
                 elif move=='jump':
-                    target=random.choice([k for k in [2,6,9,13,16,19,22] if k!=old])
+                    targets=[k for k in [2,6,9,13,16,19,22] if k!=old and (r['round']<20 or k>=old-4)]
+                    target=random.choice(targets or [22])
                     p[i]=target
                     labels={2:'Café',6:'Imprimante',9:'Windows',13:'Budget',16:'TeamViewer',19:'Panne réseau',22:'Vendredi 17 heures'}
                     rule=f"Carte mystère ! Téléportation administrative vers la case {labels[target]}, numéro {target} !"
                 else:
-                    p[i]=max(0,min(24,old+move))
+                    p[i]=max(0,min(cap,old+move))
                     delta=p[i]-old
                     if delta>0:
                         transition=random.choice(['Le câble a obtenu son permis de conduire !','Le comité des périphériques applaudit !','Ton modem a remporté le concours de raclette !','Le règlement a été imprimé à l’envers !','La cafetière te délivre un laissez-passer !'])
@@ -168,6 +193,8 @@ class Handler(BaseHTTPRequestHandler):
                     elif delta<0:
                         transition=random.choice(['Interdit de brancher un croissant en USB !','Le jury a détecté du fromage dans le pare-feu !','Ton dossier est signé par une imprimante absente !','Le serveur a perdu son permis de télétravailler !','Contravention pour excès de débit de café !'])
                         rule=f"{transition} Recule de {-delta} {'case' if delta==-1 else 'cases'} !"
+                    elif move>0 and old==23 and cap==23:
+                        rule="La porte du Kamoulox ouvre à la vingtième manche ! Reste en embuscade."
                     elif move<0:
                         rule="Marche arrière interdite avant le départ ! Reste sur ta case."
                     else:
