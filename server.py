@@ -168,9 +168,10 @@ class Handler(BaseHTTPRequestHandler):
                 elif move=='skip':
                     r['skips'][i]+=1;rule="Ton badge Kelio est parti en séminaire ! Tu passes ton prochain tour."
                 elif move=='absurd':
-                    p[i]=min(cap,old+random.choice([3,4,5]))
+                    p[i]=min(24,old+random.choice([3,4,5]))
                     delta=p[i]-old
                     rule=random.choice(['Le jury a perdu toute notion de logique ! Joker du grand n’importe quoi !','Magnifique, même le serveur ne comprend plus rien ! Joker de l’absurde !','Le règlement vient de rendre sa démission ! Joker du grand délire !','Le comité des périphériques est officiellement dépassé ! Joker de l’impossible !'])+f" Avance de {delta} {'case' if delta==1 else 'cases'} !"
+                    if p[i]==24 and cap==23:rule+=' Dérogation exceptionnelle : le joker ouvre la finale avant la vingtième manche !'
                 elif move=='again':
                     p[i]=min(cap,old+1);rule="Joker de la cafetière ! "+("Avance d'une case et rejoue !" if p[i]>old else "Rejoue !")
                 elif move=='zigzag':
@@ -206,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
                 while r['skips'][nxt]:
                     r['skips'][nxt]-=1;nxt=(nxt+1)%len(r['players'])
                     if nxt==0:r['round']+=1
-                r['turn']=nxt;r['busy']=False;r['counter_before']=before;r['counter_until']=time.time()+10 if len(r['players'])>1 else 0;self.sendj({'state':snapshot(r)})
+                r['turn']=nxt;r['busy']=False;r['counter_before']=before;r['counter_until']=time.time()+15 if any(k!=i and r['counter_used'][k]<3 for k in range(len(r['players']))) else 0;self.sendj({'state':snapshot(r)})
         except (AssertionError,ValueError,TypeError) as e:self.sendj({'error':str(e) or 'Requête invalide'},400)
         except Exception as e:self.sendj({'error':'Erreur serveur'},500)
 if __name__=='__main__':ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','8080'))),Handler).serve_forever()
