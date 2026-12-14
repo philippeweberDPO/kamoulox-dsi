@@ -69,9 +69,14 @@ def reply(phrase,move,history):
     # A recorded full sentence is preferable to joining tiny voice fragments.
     recorded=[line for topic in topics for line in VOICE_BANK.get(topic,[])] or VOICE_BANK.get('general',[])
     if recorded:
-        unused=[line for line in recorded if not any(line in old for old in recent)]
-        if unused:return random.choice(unused),'voix synthétique personnalisée'
-        return random.choice(recorded),'voix synthétique personnalisée'
+        # Prefer shorter intact clips, with occasional concise contextual punchlines.
+        short_by_topic={'café':['Contravention pour excès de débit de café !'],'réseau':["Interdit de brancher un croissant en USB !","Le jury confirme : la raclette n'avait pas son permis de réseau."],'serveur':['Le serveur a perdu son permis de télétravailler !'],'imprimante':['Ton dossier est signé par une imprimante absente !'],'gastronomie':['Le jury a détecté du fromage dans le pare-feu !'],'réunion':['Le comité des périphériques applaudit !']}
+        short=[line for topic in topics for line in short_by_topic.get(topic,[]) if not any(line in old for old in recent[-5:])]
+        if short and random.random()<0.45:return random.choice(short),'voix synthétique personnalisée'
+        ranked=sorted(set(recorded),key=lambda line:(len(line.split()),len(line)))
+        pool=ranked[:max(3,(len(ranked)+2)//3)]
+        unused=[line for line in pool if not any(line in old for old in recent)]
+        return random.choice(unused or pool),'voix synthétique personnalisée'
     # Reuse a concrete word from the player, without parroting the whole proposal.
     words=re.findall(r"[^\W\d_]+(?:[-’'][^\W\d_]+)*",phrase,re.UNICODE)
     stop={'bonjour','salut','alors','avec','dans','pour','plus','faire','comme','cette','celui','celle','très','trop','quand','parce','demande','branche','configure','kamoulox'}
@@ -86,7 +91,7 @@ def reply(phrase,move,history):
     escalation=' '.join((fresh(PRESENTER_SUBJECTS),fresh(PRESENTER_ACTIONS),fresh(PRESENTER_ENDINGS)))
     # A topical punchline sometimes opens the escalation, never replaces it.
     topical=[line for line in matches if not any(line in old for old in recent)]
-    fallback=(random.choice(topical)+' ' if topical and random.random()<0.45 else opening+' ')+bridge+' '+escalation
+    fallback=bridge+' '+fresh(PRESENTER_SUBJECTS)+' '+fresh(PRESENTER_ACTIONS)+'.'
     key=os.getenv('OPENAI_API_KEY')
     if not key:return fallback,'local'
     try:
@@ -243,10 +248,10 @@ class Handler(BaseHTTPRequestHandler):
                     delta=p[i]-old
                     if delta>0:
                         transition=random.choice(['Le câble a obtenu son permis de conduire !','Le comité des périphériques applaudit !','Ton modem a remporté le concours de raclette !','Le règlement a été imprimé à l’envers !','La cafetière te délivre un laissez-passer !'])
-                        rule=f"{transition} Avance de {delta} {'case' if delta==1 else 'cases'} !"
+                        rule=f"Avance de {delta} {'case' if delta==1 else 'cases'} !"
                     elif delta<0:
                         transition=random.choice(['Interdit de brancher un croissant en USB !','Le jury a détecté du fromage dans le pare-feu !','Ton dossier est signé par une imprimante absente !','Le serveur a perdu son permis de télétravailler !','Contravention pour excès de débit de café !'])
-                        rule=f"{transition} Recule de {-delta} {'case' if delta==-1 else 'cases'} !"
+                        rule=f"Recule de {-delta} {'case' if delta==-1 else 'cases'} !"
                     elif move>0 and old==23 and cap==23:
                         rule="La porte du Kamoulox ouvre à la vingtième manche ! Reste en embuscade."
                     elif move<0:
