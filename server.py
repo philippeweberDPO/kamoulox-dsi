@@ -44,17 +44,17 @@ class Handler(BaseHTTPRequestHandler):
                 i=next((i for i,p in enumerate(r['players']) if p['token']==d.get('token')),-1);assert i>=0,'Accès refusé.'
                 if action=='state':self.sendj({'me':i,'state':snapshot(r)});return
                 if action=='start':
-                    assert i==0 and len(r['players'])==5 and not r['started'],'Il faut cinq joueurs et le créateur du salon.';r['started']=True
+                    assert i==0 and 1<=len(r['players'])<=5 and not r['started'],'Le créateur peut lancer la partie avec un à cinq joueurs.';r['started']=True
                 elif action=='reset':
                     assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5);r['seq']+=1
                 elif action=='play':
                     assert r['started'] and r['winner'] is None and r['turn']==i and not r['busy'],'Ce n’est pas ton tour.'
-                    phrase=str(d.get('phrase','')).strip()[:350];assert phrase,'Dis quelque chose !';r['busy']=True;move=random.choice(MOVES)
+                    phrase=str(d.get('phrase','')).strip()[:350];assert phrase,'Dis quelque chose !';r['busy']=True;move=random.choice(MOVES if len(r['players'])>1 else [m for m in MOVES if m not in ('swap','skip')])
                 else:raise AssertionError('Action inconnue.')
                 if action!='play':self.sendj({'state':snapshot(r)});return
             text,mode=reply(phrase,move)
             with lock:
-                old=r['positions'][i];p=r['positions'];j=(i+1)%5
+                old=r['positions'][i];p=r['positions'];j=(i+1)%len(r['players'])
                 if move=='swap':p[i],p[j]=p[j],p[i];rule=f'Échange ta case avec {r["players"][j]["name"]} !'
                 elif move=='skip':r['skips'][i]+=1;rule='Tu passeras ton prochain tour !'
                 else:p[i]=max(0,min(24,old+move));rule=f'Avance de {move} cases !' if move>0 else f'Recule de {-move} cases !' if move<0 else 'Reste sur ta case !'
@@ -63,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
                 nxt=j
                 if nxt==0:r['round']+=1
                 while r['skips'][nxt]:
-                    r['skips'][nxt]-=1;nxt=(nxt+1)%5
+                    r['skips'][nxt]-=1;nxt=(nxt+1)%len(r['players'])
                     if nxt==0:r['round']+=1
                 r['turn']=nxt;r['busy']=False;self.sendj({'state':snapshot(r)})
         except (AssertionError,ValueError,TypeError) as e:self.sendj({'error':str(e) or 'Requête invalide'},400)
