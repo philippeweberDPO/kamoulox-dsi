@@ -111,6 +111,12 @@ class Handler(BaseHTTPRequestHandler):
         path=self.path.split('?')[0]
         if path=='/':
             b=(root/'index.html').read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b);return
+        if re.fullmatch(r'/voice/[a-z0-9_-]+\.(mp3|wav|ogg|json)',path):
+            file=root/path.lstrip('/')
+            if file.is_file():
+                data=file.read_bytes()
+                mime={'.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.json':'application/json'}[file.suffix]
+                self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','no-cache');self.end_headers();self.wfile.write(data);return
         self.sendj({'error':'Introuvable'},404)
     def do_POST(self):
         try:
