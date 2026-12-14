@@ -1,0 +1,1 @@
+Répliques générées par synthèse vocale Pocket TTS (Kyutai), avec le consentement de Phil. Modèle : https://huggingface.co/kyutai/pocket-tts ; projet : https://github.com/kyutai-labs/pocket-tts. Ces fichiers ne sont pas des enregistrements authentiques.
