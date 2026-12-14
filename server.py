@@ -10,6 +10,23 @@ SUBJECTS=["Le comité des périphériques","La cafetière de secours","Le stagia
 ACTIONS=["exige une attestation de conformité","a déclenché une réunion extraordinaire","refuse toute responsabilité","a lancé une restauration du futur","vient de déposer un recours","a commandé un serveur de remplacement","demande un devis en trois exemplaires","a prononcé une interdiction temporaire","a ouvert un ticket prioritaire","a signé une dérogation exceptionnelle","a convoqué une commission d'urgence","réclame un audit contradictoire","a validé une procédure de secours","a suspendu la licence","a demandé une mise à jour"]
 REASONS=["pour cause de croissant non homologué","depuis que le fromage est passé en lecture seule","à la suite d'un incident de pantoufle","avant la prochaine marée de café","sans consulter la souris de service","avec effet rétroactif au jeudi précédent","parce que le câble a pris des vacances","en présence d'un pigeon assermenté","sous réserve du consentement du grille-pain","à condition que le jambon soit sauvegardé","à cause d'un conflit de chaussettes","sur présentation d'un ticket de caisse lunaire","en vertu du règlement des racletteurs","pendant la maintenance du calendrier","pour excès de vitesse en salle serveur","après un vote à bulletin de fromage"]
 EXAMPLES.extend(["Je défragmente une girafe avec un câble HDMI.","Je mets un pingouin en quarantaine dans Excel.","Je déclare le fromage responsable du pare-feu et je téléporte la raclette dans Veeam.","Je branche un satellite sur une chaussette et je lui attribue une IP.","Je configure Sage X3 pour livrer des licornes au grille-pain.","Je fais signer un contrat RGPD à un dinosaure en trottinette.","Je restaure le mariage du hamster à partir d'une disquette.","Je transforme le serveur DNS en distributeur de tartiflette.","Je programme une réunion Teams entre un fantôme et une imprimante.","Je demande à Kelio de comptabiliser les heures supplémentaires de la Lune.","Je mets un tracteur en RAID 5 avec trois croissants.","Je migre un escargot dans le cloud avec une licence de pêche.","Je chiffre mon parapluie en fromage et je le synchronise avec Excel.","Je connecte le dragon au VPN de la cantine.","Je virtualise une choucroute dans le parking du directeur.","Je compile une banane en code binaire pour réparer la cafetière.","Je partage la connexion du frigo avec le satellite de la Lune.","Je transfère un appel 3CX vers un pigeon en télétravail.","Je sauvegarde mes pantoufles dans un nuage de moutarde.","Je demande un audit ISO à une pomme de terre en costume."])
+EXAMPLES.extend(["Je branche un accordéon sur le serveur DNS pour faire danser les adresses IP.","Je demande au DPO de faire signer un consentement à une courgette sous VPN.","Je transforme le ticket GLPI du directeur en permis de conduire pour escargot.","Je déploie une mise à jour Windows sur un aquarium rempli de disquettes.","Je virtualise un rond-point dans une boîte de camembert.","Je sauvegarde un éternuement dans Veeam et je restaure le mouchoir.","Je connecte une brouette à Teams pour transporter les réunions.","Je configure le DHCP pour distribuer des adresses aux chaussettes orphelines.","Je mets un poulpe en RAID 5 avec huit câbles RJ45.","Je demande à Sage X3 de facturer la pluie au kilo.","Je compile une baguette de pain en langage binaire.","Je transfère le standard 3CX sur un réveil à coucou.","Je migre un château gonflable dans le cloud OVH.","Je chiffre un bouquet de poireaux avec le mot de passe du radiateur.","Je badge sur Kelio avec une tranche de jambon et deux trombones.","Je fais auditer le pare-feu par un hérisson en costume trois pièces.","Je synchronise une boule à facettes avec Active Directory.","Je restaure le mercredi dans une photocopieuse en marche arrière.","Je mets une licorne au support technique avec un casque de chantier.","Je compresse la salle serveur dans une valise à roulettes."])
+COUNTER_WINS=[
+    "Contre accepté ! Le règlement interdit les croissants à double authentification.",
+    "Objection recevable ! Le câble orange témoigne en ta faveur.",
+    "Le jury confirme : la raclette n'avait pas son permis de réseau.",
+    "Contre magistral ! La commission des imprimantes annule ce déplacement.",
+    "Coup de théâtre ! Le modem a retrouvé l'article secret du règlement.",
+    "Objection validée ! Le pigeon assermenté a produit une preuve en carton."
+]
+COUNTER_LOSSES=[
+    "Contre refusé ! Ton formulaire est signé avec une chaussette gauche.",
+    "Ah non ! Le règlement des multiprises interdit cette objection le lundi imaginaire.",
+    "Objection rejetée ! Ton avocat est une cafetière en congé.",
+    "Le jury refuse : ton contre est incompatible avec le protocole de la moutarde.",
+    "Contre irrecevable ! Le tampon officiel est parti en télétravail.",
+    "Le hamster du tribunal a mangé le dossier. Objection rejetée !"
+]
 def normalize(phrase):
     return ' '.join(re.findall(r'\w+',phrase.lower()))
 def absurdity_bonus(phrase,history):
@@ -49,9 +66,9 @@ def reply(phrase,move,history):
         if out:return out[:700],'IA'
     except Exception:pass
     return fallback,'local (IA indisponible)'
-def state(r):return {k:r[k] for k in ('code','players','positions','turn','round','winner','history','started','busy','seq','skips')}
+def state(r):return {k:r[k] for k in ('code','players','positions','turn','round','winner','history','started','busy','seq','skips','counter_until','counter_used')}
 def snapshot(r):
-    s=state(r);s['players']=[{'name':p['name']} for p in r['players']];return s
+    s=state(r);s['counter_until']=max(0,r['counter_until']-time.time());s['players']=[{'name':p['name']} for p in r['players']];return s
 class Handler(BaseHTTPRequestHandler):
     def sendj(self,obj,status=200):
         b=json.dumps(obj,ensure_ascii=False).encode();self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b)
@@ -66,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
             d=json.loads(self.rfile.read(n)); action=self.path.split('/')[-1]
             with lock:
                 if action=='create':
-                    code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*5,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*5,'created':time.time()};rooms[code]=r
+                    code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*5,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*5,'created':time.time(),'counter_until':0,'counter_used':[0]*5,'counter_before':None};rooms[code]=r
                 else:
                     r=rooms.get(d.get('code')); assert r is not None,'Salon introuvable ou serveur redémarré.'
                 if action in ('create','join'):
@@ -78,15 +95,41 @@ class Handler(BaseHTTPRequestHandler):
                 if action=='start':
                     assert i==0 and 1<=len(r['players'])<=5 and not r['started'],'Le créateur peut lancer la partie avec un à cinq joueurs.';r['started']=True
                 elif action=='reset':
-                    assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5);r['seq']+=1
+                    assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5,counter_until=0,counter_used=[0]*5,counter_before=None);r['seq']+=1
+                elif action=='counter':
+                    last=r['history'][-1] if r['history'] else None
+                    assert r['started'] and len(r['players'])>1 and not r['busy'] and last and last['event']!='counter' and last['player']!=i and time.time()<r['counter_until'] and d.get('event_id')==last['id'],'Le contre est trop tardif ou indisponible.'
+                    assert r['counter_used'][i]<3,'Tu as déjà utilisé tes trois contres.'
+                    before=r['counter_before'];assert before is not None,'Aucune action à contrer.'
+                    r['counter_used'][i]+=1;r['counter_until']=0
+                    old=r['positions'][i];target=last['player']
+                    if random.random()<0.55:
+                        r['positions']=before['positions'][:];r['skips']=before['skips'][:]
+                        r['turn']=before['next_turn'];r['round']=before['next_round']
+                        r['positions'][i]=min(24,r['positions'][i]+1)
+                        text=random.choice(COUNTER_WINS)+f" Action de {r['players'][target]['name']} annulée. {r['players'][i]['name']}, tu arrives sur la case {r['positions'][i]} avec ton bonus d'une case !"
+                    else:
+                        r['positions'][i]=max(0,old-1)
+                        text=random.choice(COUNTER_LOSSES)+(" Recule d'une case !" if old>0 else " Reste sur ta case !")
+                    r['winner']=r['positions'].index(24) if 24 in r['positions'] else None
+                    r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':'CONTRE !','reply':text,'from':old,'to':r['positions'][i],'mode':'local','event':'counter'});r['history']=r['history'][-60:]
+                    r['counter_before']=None
                 elif action=='play':
                     assert r['started'] and r['winner'] is None and r['turn']==i and not r['busy'],'Ce n’est pas ton tour.'
+                    assert time.time()>=r['counter_until'],'Le droit de contre est encore ouvert.'
                     phrase=str(d.get('phrase','')).strip()[:350];assert phrase,'Dis quelque chose !';r['busy']=True;move,verdict=choose_move(phrase,r['history'])
                 else:raise AssertionError('Action inconnue.')
                 if action!='play':self.sendj({'state':snapshot(r)});return
             text,mode=reply(phrase,move,r['history'])
             with lock:
                 old=r['positions'][i];p=r['positions'];j=(i+1)%len(r['players'])
+                before={'positions':p[:],'skips':r['skips'][:]}
+                # Rotation normale si l'action est annulée, en respectant les sanctions antérieures.
+                normal=j;normal_round=r['round']+(1 if normal==0 else 0);normal_skips=before['skips'][:]
+                while normal_skips[normal]:
+                    normal_skips[normal]-=1;normal=(normal+1)%len(r['players'])
+                    if normal==0:normal_round+=1
+                before.update(next_turn=normal,next_round=normal_round,skips=normal_skips)
                 event=move
                 if move in ('swap','skip') and len(r['players'])==1:
                     move=random.choice(['again','zigzag',-2,3])
@@ -136,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
                 while r['skips'][nxt]:
                     r['skips'][nxt]-=1;nxt=(nxt+1)%len(r['players'])
                     if nxt==0:r['round']+=1
-                r['turn']=nxt;r['busy']=False;self.sendj({'state':snapshot(r)})
+                r['turn']=nxt;r['busy']=False;r['counter_before']=before;r['counter_until']=time.time()+10 if len(r['players'])>1 else 0;self.sendj({'state':snapshot(r)})
         except (AssertionError,ValueError,TypeError) as e:self.sendj({'error':str(e) or 'Requête invalide'},400)
         except Exception as e:self.sendj({'error':'Erreur serveur'},500)
 if __name__=='__main__':ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','8080'))),Handler).serve_forever()
