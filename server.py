@@ -8,22 +8,19 @@ EXAMPLES=["Je virtualise la machine à café dans un serveur en carton.","Je sau
 def normalize(phrase):
     return ' '.join(re.findall(r'\w+',phrase.lower()))
 def choose_move(phrase,history):
-    normalized=normalize(phrase)
-    if len(normalized.split())<3:return 0,'Phrase trop courte : invente une action complète !'
-    if any(normalize(h['phrase'])==normalized for h in history):return 1,'Déjà entendu : petit bonus de recyclage.'
     matches=sum(bool(re.search(k,phrase,re.I)) for k,v in THEMES)
     absurd=bool(re.search(r'croissant|sandwich|grille.pain|raclette|fromage|pomme|chaussette|pigeon|tracteur|frigo|chat|banane|beurre|café|radiateur|toilette|carton|parapluie|chaise|pizza|patate|licorne|poulet|four|balai',phrase,re.I))
-    if matches and absurd:return random.choice([4,5,6]),'Combo informatique + absurdité !'
-    if matches>=2:return random.choice([3,4,5]),'Double combo DSI !'
-    if matches:return random.choice([2,3,4]),'Proposition DSI validée !'
-    return random.choice([1,2,3]),'Originalité récompensée !'
+    if matches and absurd:return random.choice([4,5,6]),''
+    if matches>=2:return random.choice([3,4,5]),''
+    if matches:return random.choice([2,3,4]),''
+    return random.choice([1,2,3]),''
 def reply(phrase,move,history):
     matches=[line for k,lines in THEMES if re.search(k,phrase,re.I) for line in lines]
     recent=[h['reply'] for h in history[-12:]]
     pool=matches or GENERIC
     available=[line for line in pool if not any(line in old for old in recent)]
     fallback=random.choice(available or pool)
-    if not matches:fallback=f'Concernant « {phrase[:100]} » : '+fallback
+    if not matches:fallback=random.choice(['Attention ! ', 'Mais oui ! ', 'Ah, excellent ! ', 'Alors là ! '])+fallback
     key=os.getenv('OPENAI_API_KEY')
     if not key:return fallback,'local'
     try:
@@ -75,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
                 if move=='swap':p[i],p[j]=p[j],p[i];rule=f'Échange ta case avec {r["players"][j]["name"]} !'
                 elif move=='skip':r['skips'][i]+=1;rule='Tu passeras ton prochain tour !'
                 else:p[i]=max(0,min(24,old+move));rule=f'Avance de {move} cases !' if move>0 else f'Recule de {-move} cases !' if move<0 else 'Reste sur ta case !'
-                r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':phrase,'reply':text+' '+verdict+' '+rule,'from':old,'to':p[i],'mode':mode});r['history']=r['history'][-60:]
+                r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':phrase,'reply':text+' '+rule,'from':old,'to':p[i],'mode':mode});r['history']=r['history'][-60:]
                 if 24 in p:r['winner']=p.index(24)
                 nxt=j
                 if nxt==0:r['round']+=1
