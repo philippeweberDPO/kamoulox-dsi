@@ -54,10 +54,24 @@ PRESENTER_ACTIONS=["a envoyé le calendrier au broyeur de fichiers ZIP","a insta
 PRESENTER_ENDINGS=["mais uniquement si le fromage présente son passeport biométrique.","et le ticket GLPI a été attribué au mercredi qui manque dans le calendrier.","avec interdiction formelle de respirer en haute définition.","parce que le protocole de sécurité exige deux genoux et une licence de pêche.","ce qui a provoqué une fuite de données en forme de choucroute.","et la CNIL demande une signature du soleil avant demain hier.","sous réserve que la souris soit mariée au clavier depuis trois mises à jour.","alors que le service achats refuse de payer en unités de croissants.","et depuis, tous les écrans affichent la température du jambon.","car le règlement interdit les réunions avec un nombre impair de moustaches.","pendant que le prestataire attend un colis livré par le passé.","et le serveur a demandé un congé parental pour ses deux barrettes de RAM.","en vertu de l’article zéro virgule raclette du code informatique.","ce qui a déclenché une alarme au ministère de la soupe numérique.","et la maintenance doit maintenant graisser les voyelles du mot de passe.","à condition que le vendredi fournisse un justificatif de domicile.","mais le responsable qualité a mesuré le débit en chaussettes par minute.","et la comptabilité a amorti le bruit du ventilateur sur mille ans.","parce que le câble orange refuse de travailler sans une cravate en fibre.","et le jury a dû redémarrer sa propre mémoire avec une cuillère."]
 PRESENTER_BRIDGES=["À propos de « {mot} », le dossier est encore plus grave :","Et concernant « {mot} », voilà le vrai problème :","Pour « {mot} », application immédiate du règlement extraterrestre :","Avec « {mot} », on déclenche le plan de secours du n’importe quoi :","« {mot} » ? Mais tu ignores la circulaire du grand bazar :","« {mot} » ? Le comité a découvert une anomalie supplémentaire :"]
 PRESENTER_TOPICS=[["café|cafet|croissant|espresso","café"],["glpi|ticket|helpdesk","ticket GLPI"],["sage|x3|excel|tableur","tableur"],["veeam|sauvegard|backup|restaur","sauvegarde"],["rgpd|dpo|cnil|consent","RGPD"],["vpn|forti|réseau|rj45|wifi|dhcp|dns|vlan|proxy","réseau"],["imprim|papier|toner|scanner","imprimante"],["windows|mise à jour|serveur|linux|ram|bitlocker","serveur"],["kelio|badge|pointage","badge"],["3cx|téléphone|teams|réunion","réunion"],["budget|devis|licence|achat|comptab","budget"],["ovh|cloud|nuage|datacenter","cloud"],["teamviewer|remote|distance|bureau","bureau distant"],["active directory|annuaire|groupe|compte|mot de passe","annuaire"],["production|maintenance|usine|logistique|qualité","production"],["rh|ressources humaines|cse|juridique","ressources humaines"],["chien|chat|hamster|pigeon|canard|licorne|girafe|lama|escargot|pingouin|poulpe","animal"],["pizza|raclette|fromage|sandwich|patate|banane|beurre|saucisse|tartiflette","gastronomie"]]
+def load_voice_bank():
+    try:
+        manifest=json.loads((root/'voice'/'manifest.json').read_text(encoding='utf-8'))
+        clips=manifest.get('clips',{})
+        return {topic:[line for line in lines if line in clips and isinstance(clips[line],str) and re.fullmatch(r'[a-z0-9_-]+\.(mp3|wav|ogg)',clips[line]) and (root/'voice'/clips[line]).is_file()] for topic,lines in manifest.get('replies',{}).items() if isinstance(lines,list)}
+    except (OSError,ValueError,TypeError,AttributeError):
+        return {}
+VOICE_BANK=load_voice_bank()
 def reply(phrase,move,history):
     recent=[h['reply'] for h in history[-20:]]
     matches=[line for k,lines in THEMES if re.search(k,phrase,re.I) for line in lines]
     topics=[label for pattern,label in PRESENTER_TOPICS if re.search(pattern,phrase,re.I)]
+    # A recorded full sentence is preferable to joining tiny voice fragments.
+    recorded=[line for topic in topics for line in VOICE_BANK.get(topic,[])] or VOICE_BANK.get('general',[])
+    if recorded:
+        unused=[line for line in recorded if not any(line in old for old in recent)]
+        if unused:return random.choice(unused),'voix synthétique personnalisée'
+        return random.choice(recorded),'voix synthétique personnalisée'
     # Reuse a concrete word from the player, without parroting the whole proposal.
     words=re.findall(r"[^\W\d_]+(?:[-’'][^\W\d_]+)*",phrase,re.UNICODE)
     stop={'bonjour','salut','alors','avec','dans','pour','plus','faire','comme','cette','celui','celle','très','trop','quand','parce','demande','branche','configure','kamoulox'}
