@@ -2,11 +2,28 @@ import os,json,secrets,threading,random,urllib.request,time,re
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 from pathlib import Path
 rooms={}; lock=threading.RLock(); root=Path(__file__).parent/'public'
-MOVES=[-3,-2,-1,0,2,3,4,5,6,'swap','skip']
-THEMES=[(r'café|cafet|machine à café','La cafetière refuse les connexions sans un mot de passe arabica.'),(r'glpi|ticket','Le ticket vient d’être attribué à une chaise en télétravail.'),(r'sage|x3|excel','Le tableur a déclaré ses cellules en grève de formules.'),(r'veeam|sauvegard|backup','La sauvegarde du futur a restauré le déjeuner de la semaine dernière.'),(r'rgpd|dpo|cnil','La CNIL exige le consentement écrit du câble USB.'),(r'vpn|forti|réseau|rj45|wifi','Le paquet réseau a raté sa correspondance à Dijon.'),(r'imprim|papier','Le bac à papier est en congé parental.'),(r'windows|mise à jour|serveur','Le redémarrage a été reporté à hier pour raisons administratives.'),(r'kelio|badge','Le badge a comptabilisé trois heures supplémentaires au grille-pain.'),(r'3cx|téléphone|teams','Le standard a transféré ton appel à une pomme de terre.')]
-def reply(phrase,move):
-    fallback=next((v for k,v in THEMES if re.search(k,phrase,re.I)),None)
-    if not fallback: fallback=f'Concernant « {phrase[:100]} », le comité des périphériques exige une validation par le grille-pain.'
+THEMES=[["café|cafet|croissant|espresso",["Ton expresso vient de rejoindre le domaine Active Directory.","Le filtre à café a bloqué trois paquets TCP.","La machine à café réclame une licence par tasse.","Le croissant est en RAID 5, mais le beurre manque.","Le déca est interdit en salle serveur."]],["glpi|ticket|helpdesk",["Le ticket est parti en congé sans solde.","Le support a escaladé le problème au troisième étage, sans ascenseur.","Ton ticket a été résolu par une chaise de bureau.","Le SLA est désormais exprimé en années-lumière.","Le formulaire demande le numéro de série du sandwich."]],["sage|x3|excel|tableur",["La cellule B12 vient de démissionner.","Sage exige un devis pour additionner deux croissants.","La formule a été remplacée par une recette de crêpes.","Le tableur a déclaré la guerre aux virgules.","Le stock de souris est négatif depuis 1998."]],["veeam|sauvegard|backup|restaur",["La sauvegarde de demain contient le déjeuner d'hier.","Le jambon a été restauré sur le mauvais serveur.","La corbeille réclame un plan de reprise d'activité.","La disquette a demandé une extension de capacité.","Le snapshot du lundi refuse de devenir vendredi."]],["rgpd|dpo|cnil|consent",["La CNIL exige le consentement de la multiprise.","Le grille-pain exerce son droit à l'oubli.","Le câble USB a demandé une copie de ses données.","Le registre des traitements contient une raclette.","La souris a désigné son propre DPO."]],["vpn|forti|réseau|rj45|wifi|dhcp|dns",["Ton paquet réseau a raté sa correspondance à Dijon.","Le VPN débouche dans le placard à balais.","Le pare-feu est réglé sur chaleur tournante.","Le DHCP a donné une IP au radiateur.","Le câble RJ45 est en RTT jusqu'à jeudi."]],["imprim|papier|toner|scanner",["Le bac à papier est en congé parental.","Le toner est certifié goût chocolat.","L'imprimante exige une réunion avant chaque page.","Le bourrage papier a ouvert un ticket contre toi.","Le scanner refuse les documents sans moustache."]],["windows|mise à jour|serveur|linux|ram",["Le serveur est passé en mode raclette.","Windows a prévu un redémarrage en 2042.","La RAM a été livrée sous forme de purée.","Le noyau Linux a glissé sur une peau de banane.","Le BIOS réclame un mot de passe en alexandrins."]],["kelio|badge|pointage",["Le grille-pain a badgé trois heures supplémentaires.","Ton badge est en télétravail depuis lundi.","La pointeuse a compté le café comme congé payé.","Le portail demande une empreinte de camembert.","Le planning est désormais calculé en secondes de sieste."]],["3cx|téléphone|teams|réunion",["Le standard a transféré ton appel à une pomme de terre.","La réunion Teams a été compressée en un fichier vide.","Le téléphone sonne uniquement en morse.","Le micro a nommé le haut-parleur responsable de service.","La visioconférence est passée en mode aquarium."]],["budget|devis|licence|achat",["Le budget a été validé en monnaie Monopoly.","La licence est valable uniquement les années bissextiles.","Le devis comprend trois kilos de fibre optique.","La comptabilité a amorti un sandwich sur vingt ans.","Le fournisseur livre les serveurs à pédales."]],["ovh|cloud|nuage|datacenter",["Le cloud est annoncé pluvieux avec risque de fichiers ZIP.","Le datacenter a été déplacé dans un cumulonimbus.","Le stockage objet refuse les objets contondants.","La sauvegarde externe est partie en vacances.","Le nuage demande un parapluie homologué."]],["teamviewer|remote|distance|bureau",["Le bureau distant se trouve au fond du jardin.","La souris a pris le contrôle du technicien.","La session est bloquée derrière un rideau.","Le clavier distant a demandé un remboursement kilométrique.","Le poste distant est parti chercher du pain."]],["active directory|annuaire|groupe|compte|mot de passe",["Le groupe des administrateurs du café est complet.","Le mot de passe doit contenir un fromage et deux voyelles.","L'annuaire a classé le directeur dans les périphériques.","Le compte du stagiaire a été promu cafetière.","Le domaine exige un passeport pour chaque souris."]],["vendredi|week.end|lundi|production|panne",["Vendredi à 16h59, même les câbles ont peur.","La production a déposé un préavis de grève.","Le lundi a été désinstallé sans sauvegarde.","Le serveur refuse de travailler après le goûter.","La panne a été reportée à la prochaine réunion."]]]
+GENERIC=["Le comité des périphériques valide cette absurdité à l'unanimité.","Le jury attribue trois barrettes de beurre à cette invention.","Cette procédure est homologuée par le ministère du bricolage numérique.","Le stagiaire vient de rédiger une documentation de 400 pages sur le sujet.","Le règlement interdit pourtant les chaussettes en fibre optique.","La DSI déclare cette proposition incompatible avec la logique humaine.","Le responsable du café exige un audit de la situation.","Le système a répondu en langage de grille-pain.","La commission a voté à main levée avec des souris sans fil.","Cette invention mérite un brevet de mauvaise foi informatique."]
+EXAMPLES=["Je virtualise la machine à café dans un serveur en carton.","Je sauvegarde un croissant dans Veeam et je restaure le beurre.","Je branche un câble RJ45 dans une raclette.","Je demande au DPO le consentement de mon grille-pain.","Je compresse une réunion Teams dans une boîte à chaussures.","Je synchronise Excel avec le distributeur de boissons.","Je mets Sage X3 en mode tracteur.","Je transforme un ticket GLPI en abonnement au fromage.","Je badge sur Kelio avec une disquette.","Je migre le parking dans le cloud.","Je configure le pare-feu en chaleur tournante.","Je télécharge de la RAM pour mon sandwich.","Je connecte une imprimante au réseau des pigeons.","Je chiffre les données avec des chiffres romains.","Je redémarre le lundi pour arriver vendredi.","Je donne une IP à la chaise du directeur.","Je mets le serveur en télétravail dans le frigo.","Je déploie Windows sur une cafetière.","Je prends le contrôle du grille-pain avec TeamViewer.","Je commande une licence pour mon parapluie."]
+def normalize(phrase):
+    return ' '.join(re.findall(r'\w+',phrase.lower()))
+def choose_move(phrase,history):
+    normalized=normalize(phrase)
+    if len(normalized.split())<3:return 0,'Phrase trop courte : invente une action complète !'
+    if any(normalize(h['phrase'])==normalized for h in history):return 1,'Déjà entendu : petit bonus de recyclage.'
+    matches=sum(bool(re.search(k,phrase,re.I)) for k,v in THEMES)
+    absurd=bool(re.search(r'croissant|sandwich|grille.pain|raclette|fromage|pomme|chaussette|pigeon|tracteur|frigo|chat|banane|beurre|café|radiateur|toilette|carton|parapluie|chaise|pizza|patate|licorne|poulet|four|balai',phrase,re.I))
+    if matches and absurd:return random.choice([4,5,6]),'Combo informatique + absurdité !'
+    if matches>=2:return random.choice([3,4,5]),'Double combo DSI !'
+    if matches:return random.choice([2,3,4]),'Proposition DSI validée !'
+    return random.choice([1,2,3]),'Originalité récompensée !'
+def reply(phrase,move,history):
+    matches=[line for k,lines in THEMES if re.search(k,phrase,re.I) for line in lines]
+    recent=[h['reply'] for h in history[-12:]]
+    pool=matches or GENERIC
+    available=[line for line in pool if not any(line in old for old in recent)]
+    fallback=random.choice(available or pool)
+    if not matches:fallback=f'Concernant « {phrase[:100]} » : '+fallback
     key=os.getenv('OPENAI_API_KEY')
     if not key:return fallback,'local'
     try:
@@ -26,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=self.path.split('?')[0]
         if path=='/':
-            b=(root/'index.html').read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers();self.wfile.write(b);return
+            b=(root/'index.html').read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b);return
         self.sendj({'error':'Introuvable'},404)
     def do_POST(self):
         try:
@@ -49,16 +66,16 @@ class Handler(BaseHTTPRequestHandler):
                     assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5);r['seq']+=1
                 elif action=='play':
                     assert r['started'] and r['winner'] is None and r['turn']==i and not r['busy'],'Ce n’est pas ton tour.'
-                    phrase=str(d.get('phrase','')).strip()[:350];assert phrase,'Dis quelque chose !';r['busy']=True;move=random.choice(MOVES if len(r['players'])>1 else [m for m in MOVES if m not in ('swap','skip')])
+                    phrase=str(d.get('phrase','')).strip()[:350];assert phrase,'Dis quelque chose !';r['busy']=True;move,verdict=choose_move(phrase,r['history'])
                 else:raise AssertionError('Action inconnue.')
                 if action!='play':self.sendj({'state':snapshot(r)});return
-            text,mode=reply(phrase,move)
+            text,mode=reply(phrase,move,r['history'])
             with lock:
                 old=r['positions'][i];p=r['positions'];j=(i+1)%len(r['players'])
                 if move=='swap':p[i],p[j]=p[j],p[i];rule=f'Échange ta case avec {r["players"][j]["name"]} !'
                 elif move=='skip':r['skips'][i]+=1;rule='Tu passeras ton prochain tour !'
                 else:p[i]=max(0,min(24,old+move));rule=f'Avance de {move} cases !' if move>0 else f'Recule de {-move} cases !' if move<0 else 'Reste sur ta case !'
-                r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':phrase,'reply':text+' '+rule,'from':old,'to':p[i],'mode':mode});r['history']=r['history'][-60:]
+                r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':phrase,'reply':text+' '+verdict+' '+rule,'from':old,'to':p[i],'mode':mode});r['history']=r['history'][-60:]
                 if 24 in p:r['winner']=p.index(24)
                 nxt=j
                 if nxt==0:r['round']+=1
