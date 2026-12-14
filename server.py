@@ -62,6 +62,14 @@ def load_voice_bank():
     except (OSError,ValueError,TypeError,AttributeError):
         return {}
 VOICE_BANK=load_voice_bank()
+def original_voice_keys():
+    try:
+        clips=json.loads((root/'voice'/'manifest.json').read_text(encoding='utf-8')).get('clips',{})
+        return {key for key,filename in clips.items() if isinstance(filename,str) and re.fullmatch(r'real_[a-z0-9_-]+\.mp3',filename) and (root/'voice'/filename).is_file()}
+    except (OSError,ValueError,TypeError,AttributeError):
+        return set()
+ORIGINAL_VOICE_KEYS=original_voice_keys()
+
 # Short punchlines use intact, existing Phil voice recordings.
 SHORT_PRESENTERS=["Contravention pour excès de débit de café !","Interdit de brancher un croissant en USB !","Le jury confirme : la raclette n'avait pas son permis de réseau.","Le serveur a perdu son permis de télétravailler !","Ton dossier est signé par une imprimante absente !","Le jury a détecté du fromage dans le pare-feu !","Le câble a obtenu son permis de conduire !","Ton modem a remporté le concours de raclette !","La cafetière te délivre un laissez-passer !","Le comité des périphériques applaudit !","Le comité des périphériques valide cette absurdité à l'unanimité.","Coup de théâtre ! Le modem a retrouvé l'article secret du règlement."]
 SHORT_TOPICS={"café":["Contravention pour excès de débit de café !","Interdit de brancher un croissant en USB !","Ton modem a remporté le concours de raclette !","La cafetière te délivre un laissez-passer !"],"réseau":["Interdit de brancher un croissant en USB !","Le jury confirme : la raclette n'avait pas son permis de réseau.","Le jury a détecté du fromage dans le pare-feu !","Le câble a obtenu son permis de conduire !"],"serveur":["Le serveur a perdu son permis de télétravailler !","Le jury a détecté du fromage dans le pare-feu !"],"imprimante":["Ton dossier est signé par une imprimante absente !"],"gastronomie":["Interdit de brancher un croissant en USB !","Le jury confirme : la raclette n'avait pas son permis de réseau.","Le jury a détecté du fromage dans le pare-feu !","Ton modem a remporté le concours de raclette !"],"ticket GLPI":["Ton dossier est signé par une imprimante absente !"],"RGPD":["Le jury a détecté du fromage dans le pare-feu !","Ton dossier est signé par une imprimante absente !"],"budget":["Ton dossier est signé par une imprimante absente !","La cafetière te délivre un laissez-passer !"],"réunion":["Le comité des périphériques applaudit !"],"production":["Le câble a obtenu son permis de conduire !"],"cloud":["Le serveur a perdu son permis de télétravailler !"]}
@@ -151,10 +159,10 @@ class Handler(BaseHTTPRequestHandler):
                         r['positions']=before['positions'][:];r['skips']=before['skips'][:]
                         r['turn']=before['next_turn'];r['round']=before['next_round']
                         r['positions'][i]=min(24 if r['round']>=MIN_ROUNDS else 23,r['positions'][i]+1)
-                        text=random.choice(COUNTER_WINS)+f" Action de {r['players'][target]['name']} annulée. {r['players'][i]['name']}, tu arrives sur la case {r['positions'][i]} avec ton bonus d'une case !"
+                        text=('Contre accepté !' if 'Contre accepté !' in ORIGINAL_VOICE_KEYS else random.choice(COUNTER_WINS))+f" Action de {r['players'][target]['name']} annulée. {r['players'][i]['name']}, tu arrives sur la case {r['positions'][i]} avec ton bonus d'une case !"
                     else:
                         r['positions'][i]=max(0,old-1)
-                        text=random.choice(COUNTER_LOSSES)+(" Recule d'une case !" if old>0 else " Reste sur ta case !")
+                        text=('Contre refusé !' if 'Contre refusé !' in ORIGINAL_VOICE_KEYS else random.choice(COUNTER_LOSSES))+(" Recule d'une case !" if old>0 else " Reste sur ta case !")
                     r['winner']=r['positions'].index(24) if 24 in r['positions'] else None
                     r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':'CONTRE !','reply':text,'from':old,'to':r['positions'][i],'mode':'local','event':'counter'});r['history']=r['history'][-60:]
                     r['counter_before']=None
