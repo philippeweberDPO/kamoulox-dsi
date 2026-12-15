@@ -108,6 +108,8 @@ class Handler(BaseHTTPRequestHandler):
         path=self.path.split('?')[0]
         if path=='/':
             b=(root/'index.html').read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b);return
+        if path=='/board.webp':
+            b=(root/'board.webp').read_bytes();self.send_response(200);self.send_header('Content-Type','image/webp');self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','public, max-age=3600');self.end_headers();self.wfile.write(b);return
         if re.fullmatch(r'/voice/[a-z0-9_-]+\.(mp3|wav|ogg|json)',path):
             file=root/path.lstrip('/')
             if file.is_file():
