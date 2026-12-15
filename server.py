@@ -209,12 +209,18 @@ def recorded_reaction(index,fallback):
     line=EXPRESSIVE_REACTIONS[index]
     return line if line in ORIGINAL_VOICE_KEYS else fallback
 
+# Brief presenter punchlines; the previous voice bank and long reactions remain archived.
+QUICK_SUBJECTS=["Le hamster","La raclette","Le cornichon","La girafe","Le ministre des chaussettes","Le poulpe","La marmotte","Le tribunal des canards","La brouette","Le dinosaure","La moutarde","Le ravioli","La licorne","Le cactus","La sardine","Le pingouin","Le grille-pain","Le fantôme","La passoire","Le maire des poireaux","Le kangourou","Le parapluie","Le mammouth","Le homard"]
+QUICK_ACTIONS=["a vendu le jeudi","est interdit de pétanque","a épousé Saturne","a perdu son permis de sieste","réclame un divorce fiscal","a débranché la gravité","a mangé le règlement","est parti skier en chaussettes","a confisqué la Lune","a breveté le silence","a licencié son ombre","a raté son contrôle technique","est recherché pour excès de mayonnaise","a adopté un rond-point","a mis le soleil en RTT","a démissionné du calendrier","a fait faillite en claquettes","a triché au concours de flan","a gagné trois kilos de mercredi","a syndiqué les trombones","a privatisé les nuages","a voté contre la soupe","a repeint le temps","a été condamné à tricoter"]
+def quick_punchline(phrase,history):
+    recent=[h['reply'] for h in history[-30:]]
+    words={w for w in re.findall(r'\w+',phrase.lower()) if len(w)>=5}
+    options=[subject+" "+action+" !" for subject in QUICK_SUBJECTS for action in QUICK_ACTIONS]
+    fresh=[line for line in options if not any(line in old for old in recent) and not words.intersection(re.findall(r'\w+',line.lower()))]
+    return random.choice(fresh or options)
+
 def reply(phrase,move,history):
-    recent=[h['reply'] for h in history[-6:]]
-    available=[EXPRESSIVE_REACTIONS[i] for i in (0,1,2,3,4,5,8) if EXPRESSIVE_REACTIONS[i] in ORIGINAL_VOICE_KEYS and not any(EXPRESSIVE_REACTIONS[i] in old for old in recent)]
-    if available and random.random()<0.45:
-        return random.choice(available),'voix originale'
-    return unrelated_punchline(phrase,history),'voix synthétique personnalisée'
+    return quick_punchline(phrase,history),'voix synthétique personnalisée'
 EXAMPLES.extend(["Je demande au support GLPI de remplacer le câble HDMI de mon sandwich.","Je configure le VLAN de la cantine pour isoler les desserts.","Je déploie un certificat SSL sur la porte des toilettes.","Je mets le chariot de production sous BitLocker pour protéger les roulettes.","Je demande aux RH de recruter une multiprise avec cinq ans d'expérience.","Je synchronise la badgeuse Kelio avec le réveil de la salle serveur.","Je crée une boîte mail pour le fantôme du bureau des méthodes.","Je facture une licence Sage X3 à chaque grain de café.","Je transforme la baie informatique en casier à baguettes de pain.","Je lance un inventaire GLPI des stylos qui ont disparu en réunion.","Je branche le vidéoprojecteur sur la machine à soupe du réfectoire.","Je crée un compte Active Directory pour le sapin de Noël.","Je demande au service achats un devis pour trois kilomètres de Wi-Fi.","Je mets les fichiers Excel de la comptabilité en quarantaine dans un aquarium.","Je programme la sauvegarde Veeam du bruit de la photocopieuse.","Je fais signer la charte informatique au distributeur de boissons.","Je demande au DPO d'anonymiser les frites de la cantine.","Je connecte le portail de l'usine au VPN avec une télécommande de télévision.","Je remplace le toner de l'imprimante par de la poudre de cacao numérique.","Je configure le serveur DHCP pour distribuer des adresses aux chaussures de sécurité.","Je déclare un incident réseau parce que le café ne passe plus dans le filtre.","Je restaure le budget informatique de 1998 sur une calculatrice solaire.","Je demande à la maintenance de graisser les paquets TCP.","Je migre les réunions du CSE vers un serveur en papier mâché.","Je mets le téléphone 3CX du standard en mode klaxon de camion.","Je demande à la logistique de livrer un nuage OVH sur une palette.","Je branche un lecteur de codes-barres sur la liste des menus de la cantine.","Je fais pointer le chariot élévateur sur Kelio avant sa pause déjeuner.","Je réserve une salle Teams pour les câbles qui refusent de communiquer.","Je chiffre les mots de passe avec la recette du gâteau de la comptabilité.","Je demande au responsable qualité de certifier la vitesse du curseur de la souris.","Je mets la photocopieuse en télétravail depuis la salle de pause.","Je transfère le ticket de l'imprimante au service des espaces verts.","Je configure un pare-feu Fortinet pour empêcher les courants d'air.","Je branche le réseau de production sur un moulin à poivre.","Je virtualise le bureau des achats dans un classeur à anneaux.","Je transforme un bon de commande en clé de récupération BitLocker.","Je fais une sauvegarde immuable du dernier croissant avant la réunion.","Je demande au service sécurité de délivrer un badge visiteur à un paquet DNS.","Je mets le scanner du magasin en mode lecture des pensées.","Je programme le redémarrage du serveur pendant la pause du grille-pain.","Je lance une réunion de crise pour retrouver le bouton Entrée du clavier.","Je demande à Sage X3 de gérer le stock des excuses du support.","Je déploie une politique de sécurité pour les chaussettes sans paire.","Je fais un test de restauration du planning des vacances sur une disquette.","Je branche un câble fibre optique sur la boule à facettes du service RH.","Je demande au chef de production de valider la recette du firmware.","Je mets le tableau de bord de la DSI en mode essuie-glace automatique.","Je crée un ticket GLPI pour un écran qui refuse de regarder le lundi.","Je configure le proxy pour filtrer les rumeurs de la machine à café.","Je fais passer le contrôle technique à un ordinateur en télétravail.","Je demande au prestataire de mesurer le débit de la soupe en mégabits.","Je connecte le système d'alarme GSM à un réveil de cuisine.","Je fais un audit des licences du distributeur de chewing-gums.","Je transforme la baie de brassage en orchestre de câbles RJ45.","Je synchronise les horloges de l'usine avec le micro-ondes du réfectoire.","Je mets la souris du directeur en mode inventaire automatique.","Je demande au service juridique de négocier le préavis du câble USB.","Je fais une mise à jour du logiciel de la porte du placard à balais.","Je configure le Wi-Fi invité pour les pigeons du parking."])
 IDEA_KEYS={normalize(x) for x in EXAMPLES}
 MIN_ROUNDS=20
@@ -305,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
                     assert str(d.get('phrase','')).strip().casefold()=='kamoulox','Écris exactement KAMOULOX pour terminer.'
                     r['winner']=i;r['claimant']=None;r['finished']=True;r['seq']+=1
                     pos=r['positions'][i]
-                    r['history'].append({'id':r['seq'],'player':i,'phrase':'KAMOULOX','reply':recorded_reaction(9,"Kamoulox !")+f" {r['players'][i]['name']} remporte la partie ! Le jury peut enfin aller boire son café.",'from':pos,'to':pos,'mode':'local','event':'final'})
+                    r['history'].append({'id':r['seq'],'player':i,'phrase':'KAMOULOX','reply':f"Kamoulox ! {r['players'][i]['name']} a gagné !",'from':pos,'to':pos,'mode':'local','event':'final'})
                     r['history']=r['history'][-60:]
                 elif action=='counter':
                     last=r['history'][-1] if r['history'] else None
@@ -318,10 +324,10 @@ class Handler(BaseHTTPRequestHandler):
                         r['positions']=before['positions'][:];r['skips']=before['skips'][:]
                         r['turn']=before['next_turn'];r['round']=before['next_round']
                         r['positions'][i]=min(24 if r['round']>=MIN_ROUNDS else 23,r['positions'][i]+1)
-                        text=recorded_reaction(6,"Contre accepté !")+" "+counter_punchline(last['phrase'],r['history'])+f" Action de {r['players'][target]['name']} annulée. {r['players'][i]['name']}, tu arrives sur la case {r['positions'][i]} avec ton bonus d'une case !"
+                        text="Contre accepté ! "+quick_punchline(last['phrase'],r['history'])+(" Avance d'une case !" if r['positions'][i]>before['positions'][i] else " Reste sur place !")
                     else:
                         r['positions'][i]=max(0,old-1)
-                        text=recorded_reaction(7,"Contre refusé !")+(" Recule d'une case !" if old>0 else " Reste sur ta case !")
+                        text="Contre refusé !"+(" Recule d'une case !" if old>0 else " Reste sur ta case !")
                     r['winner']=r['positions'].index(24) if 24 in r['positions'] else None
                     r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':'CONTRE !','reply':text,'from':old,'to':r['positions'][i],'mode':'local','event':'counter','counter_of':last['id']});r['history']=r['history'][-60:]
                     r['counter_before']=None
@@ -361,19 +367,19 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         p[i]=min(cap,old+2);rule=f"Avance de {p[i]-old} {'case' if p[i]-old==1 else 'cases'} !" if p[i]>old else "Reste sur ta case !"
                 elif move=='skip':
-                    r['skips'][i]+=1;rule="Ton badge Kelio est parti en séminaire ! Tu passes ton prochain tour."
+                    r['skips'][i]+=1;rule="Passe ton prochain tour !"
                 elif move=='absurd':
                     p[i]=min(24,old+random.choice([3,4,5]))
                     delta=p[i]-old
-                    rule=random.choice(['Le jury a perdu toute notion de logique ! Joker du grand n’importe quoi !','Magnifique, même le serveur ne comprend plus rien ! Joker de l’absurde !','Le règlement vient de rendre sa démission ! Joker du grand délire !','Le comité des périphériques est officiellement dépassé ! Joker de l’impossible !'])+f" Avance de {delta} {'case' if delta==1 else 'cases'} !"
-                    if p[i]==24 and cap==23:rule+=' Dérogation exceptionnelle : le joker ouvre la finale avant la vingtième manche !'
+                    rule=f"Joker de l’absurde ! Avance de {delta} {'case' if delta==1 else 'cases'} !"
+                    if p[i]==24 and cap==23:rule+=' Finale anticipée !'
                 elif move=='again':
-                    p[i]=min(cap,old+1);rule="Joker de la cafetière ! "+("Avance d'une case et rejoue !" if p[i]>old else "Rejoue !")
+                    p[i]=min(cap,old+1);rule="Joker ! "+("Avance d'une case et rejoue !" if p[i]>old else "Rejoue !")
                 elif move=='zigzag':
                     forward=random.randint(2,5);back=random.randint(1,3)
                     mid=min(23,old+forward) if old<23 else old
                     p[i]=max(0,mid-back)
-                    rule=f"Double sauvegarde contradictoire ! Va sur la case {mid}, puis recule de {mid-p[i]} {'case' if mid-p[i]==1 else 'cases'} !"
+                    rule=f"Case {mid}, puis recule de {mid-p[i]} {'case' if mid-p[i]==1 else 'cases'} !"
                 elif move=='jump':
                     targets=[k for k in [2,6,9,13,16,19,22] if k!=old and (r['round']<20 or k>=old-4)]
                     target=random.choice(targets or [22])
@@ -390,11 +396,11 @@ class Handler(BaseHTTPRequestHandler):
                         transition=random.choice(['Interdit de brancher un croissant en USB !','Le jury a détecté du fromage dans le pare-feu !','Ton dossier est signé par une imprimante absente !','Le serveur a perdu son permis de télétravailler !','Contravention pour excès de débit de café !'])
                         rule=f"Recule de {-delta} {'case' if delta==-1 else 'cases'} !"
                     elif move>0 and old==23 and cap==23:
-                        rule="La porte du Kamoulox ouvre à la vingtième manche ! Reste en embuscade."
+                        rule="Attends la manche vingt !"
                     elif move<0:
-                        rule="Marche arrière interdite avant le départ ! Reste sur ta case."
+                        rule="Reste sur place !"
                     else:
-                        rule=random.choice(['Le serveur est en maintenance ! Reste sur ta case.','Le jury est parti chercher un café ! Reste sur ta case.','Le dé est en télétravail ! Reste sur ta case.'])
+                        rule="Reste sur place !"
                 r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':phrase,'reply':text+' '+rule,'from':old,'to':p[i],'mode':mode,'event':event});r['history']=r['history'][-60:]
                 if 24 in p:r['winner']=p.index(24)
                 nxt=i if move=='again' else j
