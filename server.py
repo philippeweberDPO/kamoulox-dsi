@@ -131,14 +131,31 @@ class Handler(BaseHTTPRequestHandler):
                     code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*5,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*5,'created':time.time(),'counter_until':0,'counter_used':[0]*5,'counter_before':None,'finished':False,'claimant':None,'idea_counts':{},'phrase_counts':{}};rooms[code]=r
                 else:
                     r=rooms.get(d.get('code')); assert r is not None,'Salon introuvable ou serveur redémarré.'
+                if action=='room_status':
+                    self.sendj({'started':r['started'],'count':len(r['players']),'capacity':5});return
                 if action in ('create','join'):
-                    assert not r['started'] and len(r['players'])<5,'Salon complet ou partie lancée.'
+                    # A token issued to an existing player permits reconnection, never a new seat.
+                    provided=d.get('token')
+                    existing=next((i for i,p in enumerate(r['players']) if provided and p['token']==provided),-1)
+                    if existing>=0:
+                        self.sendj({'token':r['players'][existing]['token'],'me':existing,'state':snapshot(r)});return
+                    assert not r['started'],'Partie déjà lancée : les inscriptions sont fermées.'
+                    assert len(r['players'])<5,'Salon complet : 5 joueurs maximum.'
                     name=str(d.get('name','')).strip()[:30];assert name,'Prénom obligatoire.'
-                    token=secrets.token_urlsafe(24);i=len(r['players']);r['players'].append({'name':name,'token':token});self.sendj({'token':token,'me':i,'state':snapshot(r)});return
+                    # Same request ID is safe to retry before the game starts.
+                    request_id=str(d.get('join_id') or '')[:128]
+                    if request_id:
+                        existing=next((i for i,p in enumerate(r['players']) if p.get('join_id')==request_id),-1)
+                        if existing>=0:
+                            self.sendj({'token':r['players'][existing]['token'],'me':existing,'state':snapshot(r)});return
+                    token=secrets.token_urlsafe(24);i=len(r['players'])
+                    r['players'].append({'name':name,'token':token,'join_id':request_id})
+                    r['seq']+=1
+                    self.sendj({'token':token,'me':i,'state':snapshot(r)});return
                 i=next((i for i,p in enumerate(r['players']) if p['token']==d.get('token')),-1);assert i>=0,'Accès refusé.'
                 if action=='state':self.sendj({'me':i,'state':snapshot(r)});return
                 if action=='start':
-                    assert i==0 and 1<=len(r['players'])<=5 and not r['started'],'Le créateur peut lancer la partie avec un à cinq joueurs.';r['started']=True
+                    assert i==0 and 1<=len(r['players'])<=5 and not r['started'],'Le créateur peut lancer la partie avec un à cinq joueurs.';r['started']=True;r['seq']+=1
                 elif action=='reset':
                     assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5,counter_until=0,counter_used=[0]*5,counter_before=None,finished=False,claimant=None,idea_counts={},phrase_counts={});r['seq']+=1
                 elif action=='idea':
