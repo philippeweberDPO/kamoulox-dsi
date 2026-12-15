@@ -73,6 +73,39 @@ ORIGINAL_VOICE_KEYS=original_voice_keys()
 # Short punchlines use intact, existing Phil voice recordings.
 SHORT_PRESENTERS=["Contravention pour excès de débit de café !","Interdit de brancher un croissant en USB !","Le jury confirme : la raclette n'avait pas son permis de réseau.","Le serveur a perdu son permis de télétravailler !","Ton dossier est signé par une imprimante absente !","Le jury a détecté du fromage dans le pare-feu !","Le câble a obtenu son permis de conduire !","Ton modem a remporté le concours de raclette !","La cafetière te délivre un laissez-passer !","Le comité des périphériques applaudit !","Le comité des périphériques valide cette absurdité à l'unanimité.","Coup de théâtre ! Le modem a retrouvé l'article secret du règlement."]
 SHORT_TOPICS={"café":["Contravention pour excès de débit de café !","Interdit de brancher un croissant en USB !","Ton modem a remporté le concours de raclette !","La cafetière te délivre un laissez-passer !"],"réseau":["Interdit de brancher un croissant en USB !","Le jury confirme : la raclette n'avait pas son permis de réseau.","Le jury a détecté du fromage dans le pare-feu !","Le câble a obtenu son permis de conduire !"],"serveur":["Le serveur a perdu son permis de télétravailler !","Le jury a détecté du fromage dans le pare-feu !"],"imprimante":["Ton dossier est signé par une imprimante absente !"],"gastronomie":["Interdit de brancher un croissant en USB !","Le jury confirme : la raclette n'avait pas son permis de réseau.","Le jury a détecté du fromage dans le pare-feu !","Ton modem a remporté le concours de raclette !"],"ticket GLPI":["Ton dossier est signé par une imprimante absente !"],"RGPD":["Le jury a détecté du fromage dans le pare-feu !","Ton dossier est signé par une imprimante absente !"],"budget":["Ton dossier est signé par une imprimante absente !","La cafetière te délivre un laissez-passer !"],"réunion":["Le comité des périphériques applaudit !"],"production":["Le câble a obtenu son permis de conduire !"],"cloud":["Le serveur a perdu son permis de télétravailler !"]}
+# Counter punchlines escalate the challenged player's topic, without another network call.
+COUNTER_SUBJECTS={
+    "café":"la cafetière","ticket GLPI":"le ticket GLPI","tableur":"le tableau Excel",
+    "sauvegarde":"la sauvegarde Veeam","RGPD":"le formulaire RGPD","réseau":"le câble réseau",
+    "imprimante":"l'imprimante","serveur":"le serveur","badge":"la badgeuse Kelio",
+    "réunion":"la réunion Teams","budget":"le budget informatique","cloud":"le nuage OVH",
+    "bureau distant":"le bureau distant","annuaire":"le compte Active Directory",
+    "production":"le chariot de production","ressources humaines":"le dossier RH",
+    "animal":"le hamster du support","gastronomie":"le sandwich de la cantine"
+}
+COUNTER_ESCALATIONS=[
+    "Le jury exige que {subject} passe son permis de trottinette sur Mars, sous la surveillance de trois pingouins en cravate.",
+    "Il faut d'abord envoyer {subject} en formation de claquettes quantiques avec un croissant syndiqué.",
+    "Le règlement impose de téléporter {subject} dans une raclette intergalactique et de faire signer le procès-verbal par un poulpe en CDI.",
+    "On doit désormais faire homologuer {subject} par le tribunal des chaussettes, après un contrôle technique à dos de licorne.",
+    "La commission ordonne de défragmenter {subject} dans un aquarium à roulettes, puis de facturer le Wi-Fi à une girafe.",
+    "Il faut faire pointer {subject} sur la Lune avant de remettre un diplôme de comptabilité à un canard sous Windows.",
+    "Le jury demande de marier {subject} avec une imprimante à vapeur devant un maire en pâte feuilletée.",
+    "On ne valide {subject} qu'après un concours de karaoké binaire arbitré par douze escargots en gilet fluorescent."
+]
+def counter_punchline(phrase,history):
+    topics=list(dict.fromkeys(label for pattern,label in PRESENTER_TOPICS if re.search(pattern,phrase,re.I)))
+    subjects=[COUNTER_SUBJECTS[t] for t in topics if t in COUNTER_SUBJECTS] or ["cette invention du joueur"]
+    recent=[h['reply'] for h in history[-12:]]
+    options=[template.format(subject=subject) for subject in subjects for template in COUNTER_ESCALATIONS]
+    if len(subjects)>1:
+        options.extend([
+            f"Le jury ordonne de fusionner {subjects[0]} avec {subjects[1]} dans une centrifugeuse à raclette, pilotée par un pingouin diplômé.",
+            f"Obligation de faire passer {subjects[0]} et {subjects[1]} devant un tribunal de licornes en télétravail depuis Saturne."
+        ])
+    fresh=[line for line in options if not any(line in old for old in recent)]
+    return random.choice(fresh or options)
+
 def reply(phrase,move,history):
     recent=[h['reply'] for h in history[-5:]]
     topics=[label for pattern,label in PRESENTER_TOPICS if re.search(pattern,phrase,re.I)]
@@ -183,7 +216,7 @@ class Handler(BaseHTTPRequestHandler):
                         r['positions']=before['positions'][:];r['skips']=before['skips'][:]
                         r['turn']=before['next_turn'];r['round']=before['next_round']
                         r['positions'][i]=min(24 if r['round']>=MIN_ROUNDS else 23,r['positions'][i]+1)
-                        text=('Contre accepté !' if 'Contre accepté !' in ORIGINAL_VOICE_KEYS else random.choice(COUNTER_WINS))+f" Action de {r['players'][target]['name']} annulée. {r['players'][i]['name']}, tu arrives sur la case {r['positions'][i]} avec ton bonus d'une case !"
+                        text="Contre accepté ! "+counter_punchline(last['phrase'],r['history'])+f" Action de {r['players'][target]['name']} annulée. {r['players'][i]['name']}, tu arrives sur la case {r['positions'][i]} avec ton bonus d'une case !"
                     else:
                         r['positions'][i]=max(0,old-1)
                         text=('Contre refusé !' if 'Contre refusé !' in ORIGINAL_VOICE_KEYS else random.choice(COUNTER_LOSSES))+(" Recule d'une case !" if old>0 else " Reste sur ta case !")
