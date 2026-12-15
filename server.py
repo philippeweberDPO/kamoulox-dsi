@@ -240,8 +240,14 @@ def finish_game(r):
     r['history'].append({'id':r['seq'],'player':candidate,'phrase':'FINALE','reply':text,'from':pos,'to':pos,'mode':'local','event':'claim'})
     r['history']=r['history'][-60:]
 def state(r):return {k:r[k] for k in ('code','players','positions','turn','round','winner','history','started','busy','seq','skips','counter_until','counter_used','finished','claimant','idea_counts','phrase_counts')}
+DSI_PAWNS=["serveur","switch","telephone","ecran","clavier","souris","rj45","badge","cloud","usb"]
+def validate_pawn(value,players):
+    assert isinstance(value,str) and value in DSI_PAWNS,'Choisis un pion DSI valide.'
+    assert not any(player.get('pawn')==value for player in players),'Ce pion est déjà réservé. Choisis-en un autre.'
+    return value
+
 def snapshot(r):
-    finish_game(r);s=state(r);s['counter_until']=max(0,r['counter_until']-time.time());s['players']=[{'name':p['name']} for p in r['players']];return s
+    finish_game(r);s=state(r);s['counter_until']=max(0,r['counter_until']-time.time());s['players']=[{'name':p['name'],'pawn':p.get('pawn')} for p in r['players']];return s
 class Handler(BaseHTTPRequestHandler):
     def sendj(self,obj,status=200):
         b=json.dumps(obj,ensure_ascii=False).encode();self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b)
@@ -251,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
             b=(root/'index.html').read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b);return
         if path=='/board.webp':
             b=(root/'board.webp').read_bytes();self.send_response(200);self.send_header('Content-Type','image/webp');self.send_header('Content-Length',str(len(b)));self.send_header('Cache-Control','public, max-age=3600');self.end_headers();self.wfile.write(b);return
-        if re.fullmatch(r'/pawns/(orange|jaune|vert|turquoise|bleu|violet|rouge)\.png',path):
+        if re.fullmatch(r'/pawns/(?:orange|jaune|vert|turquoise|bleu|violet|rouge|dsi/(?:serveur|switch|telephone|ecran|clavier|souris|rj45|badge|cloud|usb))\.png',path):
             file=root/path.lstrip('/')
             if file.is_file():
                 data=file.read_bytes()
@@ -269,11 +275,13 @@ class Handler(BaseHTTPRequestHandler):
             d=json.loads(self.rfile.read(n)); action=self.path.split('/')[-1]
             with lock:
                 if action=='create':
+                    validate_pawn(d.get('pawn'),[])
+                    assert str(d.get('name','')).strip(),'Prénom obligatoire.'
                     code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*7,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*7,'created':time.time(),'counter_until':0,'counter_used':[0]*7,'counter_before':None,'finished':False,'claimant':None,'idea_counts':{},'phrase_counts':{}};rooms[code]=r
                 else:
                     r=rooms.get(d.get('code')); assert r is not None,'Salon introuvable ou serveur redémarré.'
                 if action=='room_status':
-                    self.sendj({'started':r['started'],'count':len(r['players']),'capacity':7});return
+                    self.sendj({'started':r['started'],'count':len(r['players']),'capacity':7,'taken':{p['pawn']:p['name'] for p in r['players'] if p.get('pawn')}});return
                 if action in ('create','join'):
                     # A token issued to an existing player permits reconnection, never a new seat.
                     provided=d.get('token')
@@ -289,8 +297,9 @@ class Handler(BaseHTTPRequestHandler):
                         existing=next((i for i,p in enumerate(r['players']) if p.get('join_id')==request_id),-1)
                         if existing>=0:
                             self.sendj({'token':r['players'][existing]['token'],'me':existing,'state':snapshot(r)});return
+                    pawn=validate_pawn(d.get('pawn'),r['players'])
                     token=secrets.token_urlsafe(24);i=len(r['players'])
-                    r['players'].append({'name':name,'token':token,'join_id':request_id})
+                    r['players'].append({'name':name,'token':token,'join_id':request_id,'pawn':pawn})
                     r['seq']+=1
                     self.sendj({'token':token,'me':i,'state':snapshot(r)});return
                 i=next((i for i,p in enumerate(r['players']) if p['token']==d.get('token')),-1);assert i>=0,'Accès refusé.'
