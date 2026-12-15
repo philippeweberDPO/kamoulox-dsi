@@ -188,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
                         r['positions'][i]=max(0,old-1)
                         text=('Contre refusé !' if 'Contre refusé !' in ORIGINAL_VOICE_KEYS else random.choice(COUNTER_LOSSES))+(" Recule d'une case !" if old>0 else " Reste sur ta case !")
                     r['winner']=r['positions'].index(24) if 24 in r['positions'] else None
-                    r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':'CONTRE !','reply':text,'from':old,'to':r['positions'][i],'mode':'local','event':'counter'});r['history']=r['history'][-60:]
+                    r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':'CONTRE !','reply':text,'from':old,'to':r['positions'][i],'mode':'local','event':'counter','counter_of':last['id']});r['history']=r['history'][-60:]
                     r['counter_before']=None
                 elif action=='play':
                     finish_game(r)
