@@ -106,13 +106,105 @@ def counter_punchline(phrase,history):
     fresh=[line for line in options if not any(line in old for old in recent)]
     return random.choice(fresh or options)
 
+# Deliberately unrelated nonsense; keep the game verdict separate and authoritative.
+NONSENSE_SUBJECTS=[
+  "Le ministre des chaussettes",
+  "Une huître en costume trois pièces",
+  "Le syndicat des cornichons",
+  "Un contrôleur SNCF en pâte à crêpes",
+  "La duchesse des radiateurs",
+  "Un dinosaure expert-comptable",
+  "Le maire de la planète des poireaux",
+  "Un escargot commissaire de course",
+  "Le fantôme d'un accordéon",
+  "Une girafe diplômée en plomberie",
+  "Le tribunal des canards en plastique",
+  "Le roi des sardines à roulettes",
+  "Un kangourou notaire",
+  "La brigade des parapluies",
+  "Le champion du monde de sieste verticale",
+  "Un volcan sous tutelle",
+  "Le conseil municipal des raviolis",
+  "Une mouette en période d'essai",
+  "Le président des photocopieuses à pédales",
+  "Un poulpe inspecteur des impôts",
+  "La reine des baskets gauches",
+  "Un mammouth chef d'orchestre",
+  "Le comité des moustaches bénévoles",
+  "Un cactus en congé parental"
+]
+NONSENSE_ACTIONS=[
+  "a confisqué le jeudi pour le revendre au marché aux puces",
+  "exige un permis de conduire pour les yaourts à réaction",
+  "vient de faire breveter le silence en trois exemplaires",
+  "a déclaré la guerre aux angles droits avec une cuillère en bois",
+  "organise un championnat de saut en longueur pour les lasagnes",
+  "a déposé une plainte contre la gravité auprès d'un pot de moutarde",
+  "vient de nommer une serpillière ambassadrice de Neptune",
+  "a remplacé le code de la route par une recette de flan",
+  "refuse de payer la taxe sur les clignements d'yeux",
+  "a interdit les escaliers qui montent le dimanche",
+  "fait passer un entretien d'embauche à une tranche de jambon",
+  "a vendu le dernier rayon de soleil contre un abonnement au tricot",
+  "a perdu son procès contre un tabouret qui parlait latin",
+  "vient de découvrir une frontière douanière au milieu d'une omelette",
+  "réclame la nationalité suisse pour une brouette à voile",
+  "a inscrit les nuages au concours de pétanque sous-marine",
+  "a voté une loi obligeant les aubergines à porter un casque",
+  "a fait construire un rond-point dans une boîte de camembert",
+  "vient de divorcer de son calendrier pour incompatibilité de saisons",
+  "a convoqué une commission d'enquête sur la disparition du mercredi",
+  "a fait livrer un mètre cube de patience par pigeon recommandé",
+  "a suspendu la rotation de la Terre pour finir sa soupe",
+  "a licencié son ombre pour abandon de poste à midi",
+  "vient d'ouvrir une auto-école pour les patins à roulettes invisibles"
+]
+NONSENSE_ENDINGS=[
+  "",
+  " Le tout sous contrôle d'un arbitre en pyjama.",
+  " Et le règlement est écrit sur une crêpe.",
+  " La caution doit être réglée en boutons de manchette.",
+  " Le procès-verbal sera livré par une marmotte à pédales.",
+  " Personne ne bouge, le jury est en train de cuire.",
+  " C'est obligatoire depuis le 42 novembre.",
+  " Le témoin principal est une passoire assermentée."
+]
+NONSENSE_FIXED=[
+  "Silence ! On ne déclare pas une courgette majeure sans l'autorisation du tribunal des soupes.",
+  "Objection ! Le poney du fisc a avalé le formulaire de déclaration des moustaches.",
+  "Le règlement est formel : trois loutres en smoking valent un demi-rond-point de mayonnaise.",
+  "Attention, le jury a remplacé le sens de la vie par un ticket de parking périmé.",
+  "Erreur monumentale ! Tu as oublié de faire vacciner le bruit du grille-pain contre les chutes de neige.",
+  "Le comité refuse de délibérer tant que la lune n'a pas rendu son tablier de cuisine.",
+  "La commission a retrouvé le lundi matin coincé entre deux tranches de pastèque.",
+  "Une chèvre vient de gagner les élections du canton des rideaux de douche.",
+  "Incroyable ! Le championnat de France de camouflage des raviolis est reporté pour cause de visibilité.",
+  "Le tribunal confirme : les spaghetti ne peuvent pas hériter d'un château sans permis de nage.",
+  "Le jury vient de recevoir un télégramme de la part d'une chaussure qui n'existe pas.",
+  "La règle numéro douze interdit de faire du ski nautique sur une table de multiplication.",
+  "C'est la faute du homard qui a mis le soleil en location saisonnière.",
+  "Le jury a perdu son diplôme de logique dans un concours de grimaces pour tables basses.",
+  "La loi des bocaux stipule qu'un cornichon ne peut jamais présider un orchestre de carottes.",
+  "Alerte générale : un bouchon de liège a déposé le bilan de la constellation du Grand Ours."
+]
+def unrelated_punchline(phrase,history):
+    recent=[h['reply'] for h in history[-30:]]
+    # Avoid recycling the player's salient words and recently used core jokes.
+    words={w for w in re.findall(r'\w+',phrase.lower()) if len(w)>=5}
+    options=[]
+    for subject in NONSENSE_SUBJECTS:
+        for action in NONSENSE_ACTIONS:
+            core=subject+" "+action+"."
+            if any(core in old for old in recent):continue
+            if words.intersection(re.findall(r'\w+',core.lower())):continue
+            options.append(core)
+    fixed=[line for line in NONSENSE_FIXED if not any(line in old for old in recent) and not words.intersection(re.findall(r'\w+',line.lower()))]
+    if fixed and random.random()<0.18:return random.choice(fixed)
+    if options:return random.choice(options)+random.choice(NONSENSE_ENDINGS)
+    return random.choice(fixed or NONSENSE_FIXED)
+
 def reply(phrase,move,history):
-    recent=[h['reply'] for h in history[-5:]]
-    topics=[label for pattern,label in PRESENTER_TOPICS if re.search(pattern,phrase,re.I)]
-    preferred=list(dict.fromkeys(line for t in topics for line in SHORT_TOPICS.get(t,[])))
-    pool=[line for line in preferred if not any(line in old for old in recent)]
-    if not pool:pool=[line for line in SHORT_PRESENTERS if not any(line in old for old in recent)]
-    return random.choice(pool or SHORT_PRESENTERS),'voix synthétique personnalisée'
+    return unrelated_punchline(phrase,history),'voix synthétique personnalisée'
 EXAMPLES.extend(["Je demande au support GLPI de remplacer le câble HDMI de mon sandwich.","Je configure le VLAN de la cantine pour isoler les desserts.","Je déploie un certificat SSL sur la porte des toilettes.","Je mets le chariot de production sous BitLocker pour protéger les roulettes.","Je demande aux RH de recruter une multiprise avec cinq ans d'expérience.","Je synchronise la badgeuse Kelio avec le réveil de la salle serveur.","Je crée une boîte mail pour le fantôme du bureau des méthodes.","Je facture une licence Sage X3 à chaque grain de café.","Je transforme la baie informatique en casier à baguettes de pain.","Je lance un inventaire GLPI des stylos qui ont disparu en réunion.","Je branche le vidéoprojecteur sur la machine à soupe du réfectoire.","Je crée un compte Active Directory pour le sapin de Noël.","Je demande au service achats un devis pour trois kilomètres de Wi-Fi.","Je mets les fichiers Excel de la comptabilité en quarantaine dans un aquarium.","Je programme la sauvegarde Veeam du bruit de la photocopieuse.","Je fais signer la charte informatique au distributeur de boissons.","Je demande au DPO d'anonymiser les frites de la cantine.","Je connecte le portail de l'usine au VPN avec une télécommande de télévision.","Je remplace le toner de l'imprimante par de la poudre de cacao numérique.","Je configure le serveur DHCP pour distribuer des adresses aux chaussures de sécurité.","Je déclare un incident réseau parce que le café ne passe plus dans le filtre.","Je restaure le budget informatique de 1998 sur une calculatrice solaire.","Je demande à la maintenance de graisser les paquets TCP.","Je migre les réunions du CSE vers un serveur en papier mâché.","Je mets le téléphone 3CX du standard en mode klaxon de camion.","Je demande à la logistique de livrer un nuage OVH sur une palette.","Je branche un lecteur de codes-barres sur la liste des menus de la cantine.","Je fais pointer le chariot élévateur sur Kelio avant sa pause déjeuner.","Je réserve une salle Teams pour les câbles qui refusent de communiquer.","Je chiffre les mots de passe avec la recette du gâteau de la comptabilité.","Je demande au responsable qualité de certifier la vitesse du curseur de la souris.","Je mets la photocopieuse en télétravail depuis la salle de pause.","Je transfère le ticket de l'imprimante au service des espaces verts.","Je configure un pare-feu Fortinet pour empêcher les courants d'air.","Je branche le réseau de production sur un moulin à poivre.","Je virtualise le bureau des achats dans un classeur à anneaux.","Je transforme un bon de commande en clé de récupération BitLocker.","Je fais une sauvegarde immuable du dernier croissant avant la réunion.","Je demande au service sécurité de délivrer un badge visiteur à un paquet DNS.","Je mets le scanner du magasin en mode lecture des pensées.","Je programme le redémarrage du serveur pendant la pause du grille-pain.","Je lance une réunion de crise pour retrouver le bouton Entrée du clavier.","Je demande à Sage X3 de gérer le stock des excuses du support.","Je déploie une politique de sécurité pour les chaussettes sans paire.","Je fais un test de restauration du planning des vacances sur une disquette.","Je branche un câble fibre optique sur la boule à facettes du service RH.","Je demande au chef de production de valider la recette du firmware.","Je mets le tableau de bord de la DSI en mode essuie-glace automatique.","Je crée un ticket GLPI pour un écran qui refuse de regarder le lundi.","Je configure le proxy pour filtrer les rumeurs de la machine à café.","Je fais passer le contrôle technique à un ordinateur en télétravail.","Je demande au prestataire de mesurer le débit de la soupe en mégabits.","Je connecte le système d'alarme GSM à un réveil de cuisine.","Je fais un audit des licences du distributeur de chewing-gums.","Je transforme la baie de brassage en orchestre de câbles RJ45.","Je synchronise les horloges de l'usine avec le micro-ondes du réfectoire.","Je mets la souris du directeur en mode inventaire automatique.","Je demande au service juridique de négocier le préavis du câble USB.","Je fais une mise à jour du logiciel de la porte du placard à balais.","Je configure le Wi-Fi invité pour les pigeons du parking."])
 IDEA_KEYS={normalize(x) for x in EXAMPLES}
 MIN_ROUNDS=20
@@ -293,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
                         rule="Marche arrière interdite avant le départ ! Reste sur ta case."
                     else:
                         rule=random.choice(['Le serveur est en maintenance ! Reste sur ta case.','Le jury est parti chercher un café ! Reste sur ta case.','Le dé est en télétravail ! Reste sur ta case.'])
-                r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':phrase,'reply':rule if event in ('absurd','skip','again','zigzag','jump','swap') or p[i]==old else text+' '+rule,'from':old,'to':p[i],'mode':mode,'event':event});r['history']=r['history'][-60:]
+                r['seq']+=1;r['history'].append({'id':r['seq'],'player':i,'phrase':phrase,'reply':text+' '+rule,'from':old,'to':p[i],'mode':mode,'event':event});r['history']=r['history'][-60:]
                 if 24 in p:r['winner']=p.index(24)
                 nxt=i if move=='again' else j
                 if nxt==0 and move!='again':r['round']+=1
