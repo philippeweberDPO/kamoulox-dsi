@@ -128,11 +128,11 @@ class Handler(BaseHTTPRequestHandler):
             d=json.loads(self.rfile.read(n)); action=self.path.split('/')[-1]
             with lock:
                 if action=='create':
-                    code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*5,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*5,'created':time.time(),'counter_until':0,'counter_used':[0]*5,'counter_before':None,'finished':False,'claimant':None,'idea_counts':{},'phrase_counts':{}};rooms[code]=r
+                    code=secrets.token_urlsafe(12);r={'code':code,'players':[],'positions':[0]*7,'turn':0,'round':1,'winner':None,'history':[],'started':False,'busy':False,'seq':0,'skips':[0]*7,'created':time.time(),'counter_until':0,'counter_used':[0]*7,'counter_before':None,'finished':False,'claimant':None,'idea_counts':{},'phrase_counts':{}};rooms[code]=r
                 else:
                     r=rooms.get(d.get('code')); assert r is not None,'Salon introuvable ou serveur redémarré.'
                 if action=='room_status':
-                    self.sendj({'started':r['started'],'count':len(r['players']),'capacity':5});return
+                    self.sendj({'started':r['started'],'count':len(r['players']),'capacity':7});return
                 if action in ('create','join'):
                     # A token issued to an existing player permits reconnection, never a new seat.
                     provided=d.get('token')
@@ -140,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
                     if existing>=0:
                         self.sendj({'token':r['players'][existing]['token'],'me':existing,'state':snapshot(r)});return
                     assert not r['started'],'Partie déjà lancée : les inscriptions sont fermées.'
-                    assert len(r['players'])<5,'Salon complet : 5 joueurs maximum.'
+                    assert len(r['players'])<7,'Salon complet : 7 joueurs maximum.'
                     name=str(d.get('name','')).strip()[:30];assert name,'Prénom obligatoire.'
                     # Same request ID is safe to retry before the game starts.
                     request_id=str(d.get('join_id') or '')[:128]
@@ -155,9 +155,9 @@ class Handler(BaseHTTPRequestHandler):
                 i=next((i for i,p in enumerate(r['players']) if p['token']==d.get('token')),-1);assert i>=0,'Accès refusé.'
                 if action=='state':self.sendj({'me':i,'state':snapshot(r)});return
                 if action=='start':
-                    assert i==0 and 1<=len(r['players'])<=5 and not r['started'],'Le créateur peut lancer la partie avec un à cinq joueurs.';r['started']=True;r['seq']+=1
+                    assert i==0 and 1<=len(r['players'])<=7 and not r['started'],'Le créateur peut lancer la partie avec un à sept joueurs.';r['started']=True;r['seq']+=1
                 elif action=='reset':
-                    assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*5,turn=0,round=1,winner=None,history=[],skips=[0]*5,counter_until=0,counter_used=[0]*5,counter_before=None,finished=False,claimant=None,idea_counts={},phrase_counts={});r['seq']+=1
+                    assert i==0 and not r['busy'],'Action réservée au créateur hors tour en cours.';r.update(positions=[0]*7,turn=0,round=1,winner=None,history=[],skips=[0]*7,counter_until=0,counter_used=[0]*7,counter_before=None,finished=False,claimant=None,idea_counts={},phrase_counts={});r['seq']+=1
                 elif action=='idea':
                     assert r['started'] and not r['finished'] and r['claimant'] is None and r['winner'] is None and not r['busy'] and r['turn']==i and time.time()>=r['counter_until'],'Attends ton tour.'
                     options=[x for x in EXAMPLES if r['idea_counts'].get(normalize(x),0)<2 and r['phrase_counts'].get(normalize(x),0)<2 and x!=d.get('previous')]
